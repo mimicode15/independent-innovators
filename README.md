@@ -57,4 +57,4 @@ See [docs/PROJECT_DOC.md](docs/PROJECT_DOC.md).
 
 ## Author
 
-Built by [Your Name], 2026.
+Built by Joy Ashby, 2026.
