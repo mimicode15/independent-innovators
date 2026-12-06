@@ -1,13 +1,15 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
-from app.core.db import Base, engine
-from app.models import user  # noqa: F401  (registers the table)
-from app.routers import auth
-
-Base.metadata.create_all(engine)
+import app.models.profile  # noqa: F401
+import app.models.user  # noqa: F401
+from app.core.storage import UPLOAD_DIR
+from app.routers import auth, profile
 
 app = FastAPI(title="Independent Innovators")
 app.include_router(auth.router)
+app.include_router(profile.router)
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
 @app.get("/api/health")
