@@ -46,6 +46,9 @@ function Nav() {
         independent<span className="text-coral">.</span>innovators
       </Link>
       <div className="flex items-center gap-3 font-display text-sm font-bold">
+        <Link to="/projects" className="hidden px-3 sm:block">
+          Projects
+        </Link>
         <a href="#features" className="hidden px-3 sm:block">
           Features
         </a>

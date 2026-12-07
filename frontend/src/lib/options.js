@@ -18,5 +18,14 @@ export const CATEGORIES = [
   "Other",
 ];
 
+export const LOOKING_FOR = [
+  "Collaborators",
+  "Beta testers",
+  "Supporters",
+  "Feedback",
+  "Customers",
+  "Readers",
+];
+
 export const inputClass =
   "w-full rounded-xl border-2 border-ink bg-white px-4 py-2";
