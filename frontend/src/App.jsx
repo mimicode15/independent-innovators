@@ -5,6 +5,9 @@ import Welcome from "./pages/Welcome";
 import Dashboard from "./pages/Dashboard";
 import EditProfile from "./pages/EditProfile";
 import PublicProfile from "./pages/PublicProfile";
+import Directory from "./pages/Directory";
+import ProjectForm from "./pages/ProjectForm";
+import ProjectDetail from "./pages/ProjectDetail";
 
 export default function App() {
   return (
@@ -16,6 +19,10 @@ export default function App() {
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/dashboard/profile" element={<EditProfile />} />
       <Route path="/u/:username" element={<PublicProfile />} />
+      <Route path="/projects" element={<Directory />} />
+      <Route path="/projects/new" element={<ProjectForm />} />
+      <Route path="/projects/:slug" element={<ProjectDetail />} />
+      <Route path="/projects/:slug/edit" element={<ProjectForm />} />
     </Routes>
   );
 }

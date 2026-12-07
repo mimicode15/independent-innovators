@@ -1,14 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import ProjectCard from "../components/ProjectCard";
 
 export default function Dashboard() {
   const [profile, setProfile] = useState(null);
+  const [projects, setProjects] = useState([]);
   const navigate = useNavigate();
 
   useEffect(() => {
     api("/profile/me")
-      .then((p) => (p.onboarded ? setProfile(p) : navigate("/welcome")))
+      .then((p) => {
+        if (!p.onboarded) return navigate("/welcome");
+        setProfile(p);
+        api("/projects/mine")
+          .then(setProjects)
+          .catch(() => {});
+      })
       .catch(() => navigate("/login"));
   }, [navigate]);
 
@@ -24,11 +32,12 @@ export default function Dashboard() {
     ["Add a banner", !!profile.banner_url],
     ["Add a link to your work", profile.links.length > 0],
     ["List an accomplishment", profile.accomplishments.length > 0],
+    ["Add your first project", projects.length > 0],
   ];
   const done = checklist.filter(([, ok]) => ok).length;
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-14">
+    <main className="mx-auto max-w-4xl px-6 py-14">
       <h1 className="font-display text-3xl font-bold text-teal">
         Hi, {profile.display_name}!
       </h1>
@@ -45,6 +54,12 @@ export default function Dashboard() {
         >
           Edit my page
         </Link>
+        <Link
+          to="/projects"
+          className="rounded-full border-2 border-ink bg-white px-6 py-2 shadow-[3px_3px_0_#117a7a]"
+        >
+          Browse projects
+        </Link>
         <button
           onClick={logout}
           className="rounded-full border-2 border-ink bg-white px-6 py-2"
@@ -55,7 +70,7 @@ export default function Dashboard() {
 
       <section className="mt-10 rounded-2xl border-2 border-ink bg-white p-6 shadow-[6px_6px_0_#117a7a]">
         <h2 className="font-display text-lg font-bold">
-          Finish your page ({done} of {checklist.length})
+          Finish your setup ({done} of {checklist.length})
         </h2>
         <ul className="mt-3 space-y-1">
           {checklist.map(([label, ok]) => (
@@ -67,11 +82,32 @@ export default function Dashboard() {
         </ul>
       </section>
 
-      <section className="mt-6 rounded-2xl border-2 border-ink bg-mint p-6">
+      <section className="mt-10">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-xl font-bold text-teal">
+            My projects
+          </h2>
+          <Link
+            to="/projects/new"
+            className="rounded-full border-2 border-ink bg-coral px-5 py-2 font-display text-sm font-bold shadow-[3px_3px_0_#1f2d2d]"
+          >
+            + Add project
+          </Link>
+        </div>
+        {projects.length === 0 ? (
+          <p className="mt-3">You have not added a project yet.</p>
+        ) : (
+          <div className="mt-4 grid gap-6 sm:grid-cols-2">
+            {projects.map((p) => (
+              <ProjectCard key={p.slug} p={p} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="mt-10 rounded-2xl border-2 border-ink bg-mint p-6">
         <h2 className="font-display text-lg font-bold">Coming soon</h2>
-        <p className="mt-1">
-          Project directory, Idea Garden, clubs, blog, and trackers.
-        </p>
+        <p className="mt-1">Idea Garden, clubs, blog, and trackers.</p>
       </section>
     </main>
   );

@@ -7,6 +7,7 @@ import app.models.profile  # noqa: F401
 import app.models.user  # noqa: F401
 from app.core.config import settings
 from app.core.db import Base
+import app.models.project  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
