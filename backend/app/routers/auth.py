@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.security import hash_password, make_token, read_token, verify_password
 from app.models.user import User
+from app.services.moderation import moderate
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -31,6 +32,7 @@ def user_out(u: User) -> dict:
         "email": u.email,
         "username": u.username,
         "age_band": u.age_band,
+        "role": u.role,
     }
 
 
@@ -45,6 +47,8 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = db.get(User, uid) if uid else None
     if not user:
         raise HTTPException(401, "Not signed in")
+    if user.status != "active":
+        raise HTTPException(403, "This account is suspended")
     return user
 
 
@@ -56,6 +60,7 @@ def register(data: RegisterIn, res: Response, db: Session = Depends(get_db)):
     )
     if taken:
         raise HTTPException(409, "That email or username is already taken")
+    moderate(db, None, "username", {"username": data.username})
     user = User(
         email=email,
         username=data.username,
@@ -73,6 +78,8 @@ def login(data: LoginIn, res: Response, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     if not user or not verify_password(user.password_hash, data.password):
         raise HTTPException(401, "Wrong email or password")
+    if user.status != "active":
+        raise HTTPException(403, "This account is suspended")
     start_session(res, user.id)
     return user_out(user)
 

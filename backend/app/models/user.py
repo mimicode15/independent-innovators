@@ -15,6 +15,9 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     age_band: Mapped[str] = mapped_column(String(10))
     role: Mapped[str] = mapped_column(String(20), default="member")
+    status: Mapped[str] = mapped_column(
+        String(20), default="active", server_default="active"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )

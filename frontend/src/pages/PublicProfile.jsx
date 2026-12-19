@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import ProfileView from "../components/ProfileView";
+import ReportButton from "../components/ReportButton";
 
 export default function PublicProfile() {
   const { username } = useParams();
@@ -22,10 +23,14 @@ export default function PublicProfile() {
         independent<span className="text-coral">.</span>innovators
       </Link>
       <div className="mt-6">
-        {missing ? (
-          <p className="font-bold">No one here by that name yet.</p>
-        ) : (
-          p && <ProfileView p={p} />
+        {missing && <p className="font-bold">No one here by that name yet.</p>}
+        {p && (
+          <>
+            <ProfileView p={p} />
+            <div className="mt-4">
+              <ReportButton contentType="profile" target={p.username} />
+            </div>
+          </>
         )}
       </div>
     </main>
