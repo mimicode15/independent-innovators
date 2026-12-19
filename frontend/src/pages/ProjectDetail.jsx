@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import SiteNav from "../components/SiteNav";
+import ReportButton from "../components/ReportButton";
 
 function LinkButton({ href, children }) {
   return (
@@ -162,6 +163,12 @@ export default function ProjectDetail() {
                 </p>
               )}
             </div>
+
+            {!p.is_owner && (
+              <div className="mt-4">
+                <ReportButton contentType="project" target={p.slug} />
+              </div>
+            )}
 
             {p.is_owner && (
               <section className="mt-6">

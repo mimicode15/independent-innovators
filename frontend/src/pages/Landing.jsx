@@ -155,7 +155,10 @@ export default function Landing() {
       </section>
 
       <footer className="mx-auto max-w-6xl px-6 py-10 text-sm">
-        Independent Innovators. Built by a young founder, for young founders.
+        Independent Innovators. Built by a young founder, for young founders.{" "}
+        <Link to="/safety" className="font-bold underline">
+          Safety and rules
+        </Link>
       </footer>
     </div>
   );

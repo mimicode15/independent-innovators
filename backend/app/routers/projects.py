@@ -13,6 +13,7 @@ from app.models.project import Project, ProjectInterest
 from app.models.user import User
 from app.routers.auth import current_user
 from app.routers.profile import CATEGORIES, LinkIn
+from app.services.moderation import changed_only, moderate
 
 router = APIRouter(prefix="/api", tags=["projects"])
 
@@ -124,7 +125,7 @@ def get_project(db: Session, slug: str) -> tuple[Project, User]:
         .join(User, User.id == Project.owner_id)
         .where(Project.slug == slug)
     ).first()
-    if not row:
+    if not row or row[1].status != "active":
         raise HTTPException(404, "Project not found")
     return row[0], row[1]
 
@@ -156,7 +157,11 @@ def list_projects(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    stmt = select(Project, User.username).join(User, User.id == Project.owner_id)
+    stmt = (
+        select(Project, User.username)
+        .join(User, User.id == Project.owner_id)
+        .where(User.status == "active")
+    )
     q = q.strip()
     if q:
         pattern = f"%{like_escape(q)}%"
@@ -214,6 +219,16 @@ def create_project(
         raise HTTPException(
             400, f"You can list up to {MAX_PROJECTS_PER_USER} projects for now"
         )
+    moderate(
+        db,
+        user,
+        "project",
+        {
+            "name": data.name,
+            "description": data.short_description,
+            "link labels": [l.label for l in data.other_links],
+        },
+    )
     p = Project(owner_id=user.id, slug=make_slug(db, data.name), **data.model_dump())
     db.add(p)
     db.commit()
@@ -251,6 +266,23 @@ def update_project(
     p, _ = get_project(db, slug)
     if p.owner_id != user.id:
         raise HTTPException(403, "This is not your project")
+    moderate(
+        db,
+        user,
+        "project",
+        changed_only(
+            {
+                "name": data.name,
+                "description": data.short_description,
+                "link labels": [l.label for l in data.other_links],
+            },
+            {
+                "name": p.name,
+                "description": p.short_description,
+                "link labels": [l["label"] for l in (p.other_links or [])],
+            },
+        ),
+    )
     for key, value in data.model_dump().items():
         setattr(p, key, value)
     db.commit()

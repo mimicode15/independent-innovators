@@ -10,6 +10,7 @@ from app.core.storage import MAX_BYTES, save_image
 from app.models.profile import Profile
 from app.models.user import User
 from app.routers.auth import current_user
+from app.services.moderation import changed_only, moderate
 
 router = APIRouter(prefix="/api", tags=["profile"])
 
@@ -108,7 +109,25 @@ def update_profile(
     data: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)
 ):
     p = get_or_create(db, user)
-    for key, value in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    new_text = {
+        "display name": changes.get("display_name"),
+        "bio": changes.get("bio"),
+        "accomplishments": changes.get("accomplishments"),
+        "certifications": changes.get("certs"),
+        "link labels": [l["label"] for l in changes["links"]]
+        if changes.get("links") is not None
+        else None,
+    }
+    old_text = {
+        "display name": p.display_name,
+        "bio": p.bio,
+        "accomplishments": p.accomplishments,
+        "certifications": p.certs,
+        "link labels": [l["label"] for l in (p.links or [])],
+    }
+    moderate(db, user, "profile", changed_only(new_text, old_text))
+    for key, value in changes.items():
         if value is not None:
             setattr(p, key, value)
     db.commit()
@@ -133,6 +152,6 @@ async def upload_image(
 @router.get("/profiles/{username}")
 def public_profile(username: str, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.username == username))
-    if not user:
+    if not user or user.status != "active":
         raise HTTPException(404, "No one here by that name")
     return profile_out(get_or_create(db, user), user.username)
