@@ -8,6 +8,13 @@ const tab = (on) =>
 const btn =
   "rounded-full border-2 border-ink bg-white px-4 py-1 text-sm font-bold";
 
+const linkFor = (r) =>
+  ({
+    profile: `/u/${r.target}`,
+    project: `/projects/${r.target}`,
+    idea: `/ideas/${r.target}`,
+  })[r.content_type];
+
 export default function Admin() {
   const navigate = useNavigate();
   const [view, setView] = useState("reports");
@@ -81,7 +88,7 @@ export default function Admin() {
 
         {view === "reports" && (
           <div className="mt-6 space-y-4">
-            {reports.length === 0 && <p>No open reports. 🎉</p>}
+            {reports.length === 0 && <p>No open reports.</p>}
             {reports.map((r) => (
               <article
                 key={r.id}
@@ -89,16 +96,13 @@ export default function Admin() {
               >
                 <p className="font-bold">
                   {r.reason.replace("_", " ")} · {r.content_type}{" "}
-                  <Link
-                    className="underline"
-                    to={
-                      r.content_type === "profile"
-                        ? `/u/${r.target}`
-                        : `/projects/${r.target}`
-                    }
-                  >
-                    {r.target}
-                  </Link>
+                  {linkFor(r) ? (
+                    <Link className="underline" to={linkFor(r)}>
+                      {r.target}
+                    </Link>
+                  ) : (
+                    <span>#{r.target}</span>
+                  )}
                 </p>
                 <p className="text-sm">
                   Owner: @{r.owner || "unknown"} · Reported by @{r.reporter} ·{" "}

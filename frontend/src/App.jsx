@@ -8,6 +8,11 @@ import PublicProfile from "./pages/PublicProfile";
 import Directory from "./pages/Directory";
 import ProjectForm from "./pages/ProjectForm";
 import ProjectDetail from "./pages/ProjectDetail";
+import IdeaGarden from "./pages/IdeaGarden";
+import IdeaForm from "./pages/IdeaForm";
+import IdeaDetail from "./pages/IdeaDetail";
+import Admin from "./pages/Admin";
+import Safety from "./pages/Safety";
 
 export default function App() {
   return (
@@ -23,6 +28,11 @@ export default function App() {
       <Route path="/projects/new" element={<ProjectForm />} />
       <Route path="/projects/:slug" element={<ProjectDetail />} />
       <Route path="/projects/:slug/edit" element={<ProjectForm />} />
+      <Route path="/ideas" element={<IdeaGarden />} />
+      <Route path="/ideas/new" element={<IdeaForm />} />
+      <Route path="/ideas/:id" element={<IdeaDetail />} />
+      <Route path="/admin" element={<Admin />} />
+      <Route path="/safety" element={<Safety />} />
     </Routes>
   );
 }

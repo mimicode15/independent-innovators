@@ -60,6 +60,12 @@ export default function Dashboard() {
         >
           Browse projects
         </Link>
+        <Link
+          to="/ideas"
+          className="rounded-full border-2 border-ink bg-white px-6 py-2 shadow-[3px_3px_0_#117a7a]"
+        >
+          Idea Garden
+        </Link>
         <button
           onClick={logout}
           className="rounded-full border-2 border-ink bg-white px-6 py-2"
@@ -107,7 +113,7 @@ export default function Dashboard() {
 
       <section className="mt-10 rounded-2xl border-2 border-ink bg-mint p-6">
         <h2 className="font-display text-lg font-bold">Coming soon</h2>
-        <p className="mt-1">Idea Garden, clubs, blog, and trackers.</p>
+        <p className="mt-1">Clubs, blog, and trackers.</p>
       </section>
     </main>
   );
