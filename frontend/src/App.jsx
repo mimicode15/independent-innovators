@@ -11,6 +11,10 @@ import ProjectDetail from "./pages/ProjectDetail";
 import IdeaGarden from "./pages/IdeaGarden";
 import IdeaForm from "./pages/IdeaForm";
 import IdeaDetail from "./pages/IdeaDetail";
+import Clubs from "./pages/Clubs";
+import ClubForm from "./pages/ClubForm";
+import ClubDetail from "./pages/ClubDetail";
+import ClubInvite from "./pages/ClubInvite";
 import Admin from "./pages/Admin";
 import Safety from "./pages/Safety";
 
@@ -31,6 +35,10 @@ export default function App() {
       <Route path="/ideas" element={<IdeaGarden />} />
       <Route path="/ideas/new" element={<IdeaForm />} />
       <Route path="/ideas/:id" element={<IdeaDetail />} />
+      <Route path="/clubs" element={<Clubs />} />
+      <Route path="/clubs/new" element={<ClubForm />} />
+      <Route path="/clubs/join/:code" element={<ClubInvite />} />
+      <Route path="/clubs/:slug" element={<ClubDetail />} />
       <Route path="/admin" element={<Admin />} />
       <Route path="/safety" element={<Safety />} />
     </Routes>

@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.club import Club, ClubPost
 from app.models.idea import Idea, IdeaComment
 from app.models.profile import Profile
 from app.models.project import Project
@@ -15,70 +16,58 @@ def _num(target: str) -> int | None:
     )
 
 
-def _project(db: Session, slug: str) -> Project | None:
-    return db.scalar(select(Project).where(Project.slug == slug))
-
-
-def _idea(db: Session, target: str) -> Idea | None:
+def _find(db: Session, content_type: str, target: str):
+    if content_type == "profile":
+        return db.scalar(select(User).where(User.username == target))
+    if content_type == "project":
+        return db.scalar(select(Project).where(Project.slug == target))
+    if content_type == "club":
+        return db.scalar(select(Club).where(Club.slug == target))
     n = _num(target)
-    return db.get(Idea, n) if n is not None else None
-
-
-def _comment(db: Session, target: str) -> IdeaComment | None:
-    n = _num(target)
-    return db.get(IdeaComment, n) if n is not None else None
+    model = {"idea": Idea, "comment": IdeaComment, "post": ClubPost}[content_type]
+    return db.get(model, n) if n is not None else None
 
 
 def owner_of(db: Session, content_type: str, target: str) -> User | None:
-    if content_type == "profile":
-        return db.scalar(select(User).where(User.username == target))
-    if content_type == "idea":
-        idea = _idea(db, target)
-        return db.get(User, idea.author_id) if idea else None
-    if content_type == "comment":
-        c = _comment(db, target)
-        return db.get(User, c.author_id) if c else None
-    project = _project(db, target)
-    return db.get(User, project.owner_id) if project else None
+    obj = _find(db, content_type, target)
+    if obj is None or isinstance(obj, User):
+        return obj
+    return db.get(User, getattr(obj, "owner_id", None) or obj.author_id)
 
 
 def preview(db: Session, content_type: str, target: str) -> str:
+    obj = _find(db, content_type, target)
+    if obj is None:
+        return ""
     if content_type == "profile":
-        user = owner_of(db, "profile", target)
-        p = db.get(Profile, user.id) if user else None
+        p = db.get(Profile, obj.id)
         parts = [p.display_name, p.bio, *(p.accomplishments or [])] if p else []
     elif content_type == "idea":
-        idea = _idea(db, target)
-        parts = [idea.title, idea.body] if idea else []
+        parts = [obj.title, obj.body]
     elif content_type == "comment":
-        c = _comment(db, target)
-        idea = db.get(Idea, c.idea_id) if c else None
-        parts = [f"On idea '{idea.title}'" if idea else "", c.body] if c else []
+        idea = db.get(Idea, obj.idea_id)
+        parts = [f"On idea '{idea.title}'" if idea else "", obj.body]
+    elif content_type == "post":
+        club = db.get(Club, obj.club_id)
+        parts = [f"In club '{club.name}'" if club else "", obj.body]
+    elif content_type == "club":
+        parts = [obj.name, obj.description]
     else:
-        project = _project(db, target)
-        parts = [project.name, project.short_description] if project else []
+        parts = [obj.name, obj.short_description]
     return " | ".join(x for x in parts if x)[:400]
 
 
 def remove_content(db: Session, content_type: str, target: str) -> None:
+    obj = _find(db, content_type, target)
+    if obj is None:
+        return
     if content_type == "profile":
-        user = owner_of(db, "profile", target)
-        p = db.get(Profile, user.id) if user else None
+        p = db.get(Profile, obj.id)
         if p:
-            p.display_name = user.username
-            p.bio = None
-            p.banner_url = None
-            p.logo_url = None
+            p.display_name = obj.username
+            p.bio = p.banner_url = p.logo_url = None
             p.links, p.accomplishments, p.certs = [], [], []
-    elif content_type == "idea":
-        idea = _idea(db, target)
-        if idea:
-            idea.status = "removed"
-    elif content_type == "comment":
-        c = _comment(db, target)
-        if c:
-            c.status = "removed"
+    elif content_type == "project":
+        db.delete(obj)
     else:
-        project = _project(db, target)
-        if project:
-            db.delete(project)
+        obj.status = "removed"

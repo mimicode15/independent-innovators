@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api", tags=["reports"])
 
 
 class ReportIn(BaseModel):
-    content_type: Literal["profile", "project", "idea", "comment"]
+    content_type: Literal["profile", "project", "idea", "comment", "club", "post"]
     target: str = Field(min_length=1, max_length=80)
     reason: Literal[
         "harassment",
