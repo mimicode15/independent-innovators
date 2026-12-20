@@ -17,6 +17,9 @@ export default function SiteNav() {
         independent<span className="text-coral">.</span>innovators
       </Link>
       <div className="flex items-center gap-3 font-display text-sm font-bold">
+        <Link to="/clubs" className="px-3">
+          Clubs
+        </Link>
         <Link to="/ideas" className="px-3">
           Idea Garden
         </Link>

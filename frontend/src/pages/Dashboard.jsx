@@ -66,6 +66,12 @@ export default function Dashboard() {
         >
           Idea Garden
         </Link>
+        <Link
+          to="/clubs"
+          className="rounded-full border-2 border-ink bg-white px-6 py-2 shadow-[3px_3px_0_#117a7a]"
+        >
+          Clubs
+        </Link>
         <button
           onClick={logout}
           className="rounded-full border-2 border-ink bg-white px-6 py-2"

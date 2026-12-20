@@ -12,6 +12,7 @@ import app.models.safety  # noqa: F401
 
 # noqa: F401import app.models.safety  # noqa: F401
 import app.models.idea  # noqa: F401
+import app.models.club  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
