@@ -15,6 +15,10 @@ import Clubs from "./pages/Clubs";
 import ClubForm from "./pages/ClubForm";
 import ClubDetail from "./pages/ClubDetail";
 import ClubInvite from "./pages/ClubInvite";
+import BlogManage from "./pages/BlogManage";
+import BlogEditor from "./pages/BlogEditor";
+import BlogPostPage from "./pages/BlogPostPage";
+import Trackers from "./pages/Trackers";
 import Admin from "./pages/Admin";
 import Safety from "./pages/Safety";
 
@@ -27,7 +31,12 @@ export default function App() {
       <Route path="/welcome" element={<Welcome />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/dashboard/profile" element={<EditProfile />} />
+      <Route path="/dashboard/blog" element={<BlogManage />} />
+      <Route path="/dashboard/blog/new" element={<BlogEditor />} />
+      <Route path="/dashboard/blog/:id/edit" element={<BlogEditor />} />
+      <Route path="/dashboard/trackers" element={<Trackers />} />
       <Route path="/u/:username" element={<PublicProfile />} />
+      <Route path="/u/:username/blog/:slug" element={<BlogPostPage />} />
       <Route path="/projects" element={<Directory />} />
       <Route path="/projects/new" element={<ProjectForm />} />
       <Route path="/projects/:slug" element={<ProjectDetail />} />

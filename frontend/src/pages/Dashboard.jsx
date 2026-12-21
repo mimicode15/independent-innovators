@@ -3,6 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import ProjectCard from "../components/ProjectCard";
 
+const pill =
+  "rounded-full border-2 border-ink bg-white px-6 py-2 shadow-[3px_3px_0_#117a7a]";
+
 export default function Dashboard() {
   const [profile, setProfile] = useState(null);
   const [projects, setProjects] = useState([]);
@@ -48,28 +51,22 @@ export default function Dashboard() {
         >
           View my page
         </Link>
-        <Link
-          to="/dashboard/profile"
-          className="rounded-full border-2 border-ink bg-white px-6 py-2 shadow-[3px_3px_0_#117a7a]"
-        >
+        <Link to="/dashboard/profile" className={pill}>
           Edit my page
         </Link>
-        <Link
-          to="/projects"
-          className="rounded-full border-2 border-ink bg-white px-6 py-2 shadow-[3px_3px_0_#117a7a]"
-        >
-          Browse projects
+        <Link to="/dashboard/blog" className={pill}>
+          My blog
         </Link>
-        <Link
-          to="/ideas"
-          className="rounded-full border-2 border-ink bg-white px-6 py-2 shadow-[3px_3px_0_#117a7a]"
-        >
+        <Link to="/dashboard/trackers" className={pill}>
+          My trackers
+        </Link>
+        <Link to="/projects" className={pill}>
+          Projects
+        </Link>
+        <Link to="/ideas" className={pill}>
           Idea Garden
         </Link>
-        <Link
-          to="/clubs"
-          className="rounded-full border-2 border-ink bg-white px-6 py-2 shadow-[3px_3px_0_#117a7a]"
-        >
+        <Link to="/clubs" className={pill}>
           Clubs
         </Link>
         <button
@@ -115,11 +112,6 @@ export default function Dashboard() {
             ))}
           </div>
         )}
-      </section>
-
-      <section className="mt-10 rounded-2xl border-2 border-ink bg-mint p-6">
-        <h2 className="font-display text-lg font-bold">Coming soon</h2>
-        <p className="mt-1">Clubs, blog, and trackers.</p>
       </section>
     </main>
   );
