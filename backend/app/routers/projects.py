@@ -27,6 +27,11 @@ LOOKING_FOR = {
 }
 LOGO_RE = re.compile(r"^/uploads/[0-9a-f]{32}\.(jpg|png|webp)$")
 MAX_PROJECTS_PER_USER = 10
+RESERVED_SLUGS = {"new", "mine"}  # these would collide with page and API routes
+
+
+def link_addresses(website, instagram, signup, others: list[str]) -> list[str]:
+    return [u for u in (website, instagram, signup, *others) if u]
 
 
 class ProjectIn(BaseModel):
@@ -92,13 +97,17 @@ class ProjectIn(BaseModel):
 
 def optional_user(request: Request, db: Session = Depends(get_db)) -> User | None:
     uid = read_token(request.cookies.get("session", ""))
-    return db.get(User, uid) if uid else None
+    user = db.get(User, uid) if uid else None
+    # Suspended accounts are treated as signed out.
+    return user if user and user.status == "active" else None
 
 
 def make_slug(db: Session, name: str) -> str:
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:50] or "project"
     slug, n = base, 2
-    while db.scalar(select(Project.id).where(Project.slug == slug)):
+    while slug in RESERVED_SLUGS or db.scalar(
+        select(Project.id).where(Project.slug == slug)
+    ):
         slug = f"{base}-{n}"
         n += 1
     return slug
@@ -227,6 +236,12 @@ def create_project(
             "name": data.name,
             "description": data.short_description,
             "link labels": [l.label for l in data.other_links],
+            "link addresses": link_addresses(
+                data.website_url,
+                data.instagram_url,
+                data.signup_url,
+                [l.url for l in data.other_links],
+            ),
         },
     )
     p = Project(owner_id=user.id, slug=make_slug(db, data.name), **data.model_dump())
@@ -275,11 +290,23 @@ def update_project(
                 "name": data.name,
                 "description": data.short_description,
                 "link labels": [l.label for l in data.other_links],
+                "link addresses": link_addresses(
+                    data.website_url,
+                    data.instagram_url,
+                    data.signup_url,
+                    [l.url for l in data.other_links],
+                ),
             },
             {
                 "name": p.name,
                 "description": p.short_description,
                 "link labels": [l["label"] for l in (p.other_links or [])],
+                "link addresses": link_addresses(
+                    p.website_url,
+                    p.instagram_url,
+                    p.signup_url,
+                    [l["url"] for l in (p.other_links or [])],
+                ),
             },
         ),
     )

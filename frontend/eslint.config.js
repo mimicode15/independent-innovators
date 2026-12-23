@@ -13,6 +13,11 @@ export default defineConfig([
       reactHooks.configs.flat.recommended,
       reactRefresh.configs.vite,
     ],
+    rules: {
+      // Pages reset their state when the address changes. That is intended.
+      'react-hooks/set-state-in-effect': 'off',
+      'no-unused-vars': ['error', { ignoreRestSiblings: true }],
+    },
     languageOptions: {
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },

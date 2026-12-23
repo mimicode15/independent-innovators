@@ -118,6 +118,9 @@ def update_profile(
         "link labels": [l["label"] for l in changes["links"]]
         if changes.get("links") is not None
         else None,
+        "link addresses": [l["url"] for l in changes["links"]]
+        if changes.get("links") is not None
+        else None,
     }
     old_text = {
         "display name": p.display_name,
@@ -125,6 +128,7 @@ def update_profile(
         "accomplishments": p.accomplishments,
         "certifications": p.certs,
         "link labels": [l["label"] for l in (p.links or [])],
+        "link addresses": [l["url"] for l in (p.links or [])],
     }
     moderate(db, user, "profile", changed_only(new_text, old_text))
     for key, value in changes.items():
