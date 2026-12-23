@@ -20,6 +20,7 @@ router = APIRouter(prefix="/api", tags=["clubs"])
 MAX_OWNED = 3
 MAX_POSTS_PER_DAY = 40
 MIN_MEMBERS = 3
+RESERVED_SLUGS = {"new", "mine", "invite"}  # these would collide with routes
 
 
 class ClubIn(BaseModel):
@@ -79,7 +80,7 @@ def visible_membership(
 def make_slug(db: Session, name: str) -> str:
     base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:50] or "club"
     slug, n = base, 2
-    while db.scalar(select(Club.id).where(Club.slug == slug)):
+    while slug in RESERVED_SLUGS or db.scalar(select(Club.id).where(Club.slug == slug)):
         slug = f"{base}-{n}"
         n += 1
     return slug
