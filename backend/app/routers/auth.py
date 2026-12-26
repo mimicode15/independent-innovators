@@ -1,55 +1,26 @@
-import time
+"""Sign-in is handled by Clerk. This links a Clerk user to a local member."""
+
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.db import get_db
-from app.core.security import hash_password, make_token, read_token, verify_password
+from app.core.security import clerk_id_from
 from app.models.user import User
+from app.services import clerk
+from app.services.accounts import delete_account
 from app.services.moderation import moderate
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-WINDOW_SECONDS = 15 * 60
-MAX_LOGIN_FAILS = 10  # per address and email
-MAX_SIGNUPS = 5  # per address
-_attempts: dict[str, list[float]] = {}  # in memory: resets on restart, one process only
-
-
-def recent_attempts(key: str) -> int:
-    cutoff = time.monotonic() - WINDOW_SECONDS
-    _attempts[key] = [t for t in _attempts.get(key, []) if t > cutoff]
-    return len(_attempts[key])
-
-
-def note_attempt(key: str) -> None:
-    _attempts.setdefault(key, []).append(time.monotonic())
-
-
-def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
-
-
-def too_many() -> HTTPException:
-    return HTTPException(429, "Too many tries. Please wait 15 minutes.")
-
-
-class RegisterIn(BaseModel):
-    email: EmailStr
+class SetupIn(BaseModel):
     username: str = Field(pattern=r"^[a-zA-Z0-9_]{3,30}$")
-    password: str = Field(min_length=8, max_length=128)
     age_band: Literal["16-17", "18+"]
     accepted_rules: Literal[True]
-
-
-class LoginIn(BaseModel):
-    email: EmailStr
-    password: str
 
 
 def user_out(u: User) -> dict:
@@ -62,88 +33,82 @@ def user_out(u: User) -> dict:
     }
 
 
-def start_session(res: Response, user_id: int) -> None:
-    res.set_cookie(
-        "session",
-        make_token(user_id),
-        httponly=True,
-        samesite="lax",
-        secure=settings.cookie_secure,
-        max_age=7 * 86400,
-    )
-
-
-def current_user(request: Request, db: Session = Depends(get_db)) -> User:
-    uid = read_token(request.cookies.get("session", ""))
-    user = db.get(User, uid) if uid else None
-    if not user:
+def require_clerk(request: Request) -> str:
+    clerk_id = clerk_id_from(request)
+    if not clerk_id:
         raise HTTPException(401, "Not signed in")
+    return clerk_id
+
+
+def find_member(db: Session, clerk_id: str) -> User | None:
+    return db.scalar(select(User).where(User.clerk_id == clerk_id))
+
+
+def check_active(user: User) -> User:
     if user.status != "active":
         raise HTTPException(403, "This account is suspended")
     return user
 
 
-@router.post("/register", status_code=201)
-def register(
-    data: RegisterIn,
-    request: Request,
-    res: Response,
+def current_user(
+    clerk_id: str = Depends(require_clerk), db: Session = Depends(get_db)
+) -> User:
+    user = find_member(db, clerk_id)
+    if not user:
+        raise HTTPException(403, "Finish setting up your account")
+    return check_active(user)
+
+
+@router.post("/session")
+def session(clerk_id: str = Depends(require_clerk), db: Session = Depends(get_db)):
+    """Called after sign-in. Connects an older account that has the same email."""
+    user = find_member(db, clerk_id)
+    if not user:
+        email = clerk.verified_email(clerk_id)
+        user = db.scalar(select(User).where(User.email == email))
+        if not user:
+            return {"needs_setup": True}
+        if user.clerk_id:
+            raise HTTPException(403, "This email cannot be used. Contact the admin.")
+        user.clerk_id = clerk_id
+        db.commit()
+    return {"needs_setup": False, "user": user_out(check_active(user))}
+
+
+@router.post("/setup", status_code=201)
+def setup(
+    data: SetupIn,
+    clerk_id: str = Depends(require_clerk),
     db: Session = Depends(get_db),
 ):
-    key = f"signup:{client_ip(request)}"
-    if recent_attempts(key) >= MAX_SIGNUPS:
-        raise too_many()
-    email = data.email.lower()
-    taken = db.scalar(
-        select(User).where(
-            or_(
-                User.email == email,
-                func.lower(User.username) == data.username.lower(),
-            )
-        )
-    )
-    if taken:
-        raise HTTPException(409, "That email or username is already taken")
+    if find_member(db, clerk_id):
+        raise HTTPException(409, "Your account is already set up")
+    email = clerk.verified_email(clerk_id)
+    if db.scalar(select(User.id).where(User.email == email)):
+        raise HTTPException(409, "That email already has an account")
+    if db.scalar(
+        select(User.id).where(func.lower(User.username) == data.username.lower())
+    ):
+        raise HTTPException(409, "That username is already taken")
     moderate(db, None, "username", {"username": data.username})
     user = User(
+        clerk_id=clerk_id,
         email=email,
         username=data.username,
-        password_hash=hash_password(data.password),
         age_band=data.age_band,
     )
     db.add(user)
     db.commit()
-    note_attempt(key)
-    start_session(res, user.id)
     return user_out(user)
-
-
-@router.post("/login")
-def login(
-    data: LoginIn,
-    request: Request,
-    res: Response,
-    db: Session = Depends(get_db),
-):
-    key = f"login:{client_ip(request)}:{data.email.lower()}"
-    if recent_attempts(key) >= MAX_LOGIN_FAILS:
-        raise too_many()
-    user = db.scalar(select(User).where(User.email == data.email.lower()))
-    if not user or not verify_password(user.password_hash, data.password):
-        note_attempt(key)
-        raise HTTPException(401, "Wrong email or password")
-    if user.status != "active":
-        raise HTTPException(403, "This account is suspended")
-    start_session(res, user.id)
-    return user_out(user)
-
-
-@router.post("/logout")
-def logout(res: Response):
-    res.delete_cookie("session")
-    return {"ok": True}
 
 
 @router.get("/me")
 def me(user: User = Depends(current_user)):
     return user_out(user)
+
+
+@router.delete("/me")
+def delete_me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    clerk.delete_user(user.clerk_id)
+    delete_account(db, user)
+    return {"ok": True}

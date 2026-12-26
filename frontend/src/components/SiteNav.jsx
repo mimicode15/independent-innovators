@@ -1,22 +1,18 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../lib/api";
+import { useAuth } from "@clerk/react";
 
 export default function SiteNav() {
-  const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    api("/auth/me")
-      .then(setUser)
-      .catch(() => setUser(false));
-  }, []);
+  const { isLoaded, isSignedIn } = useAuth();
 
   return (
-    <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-      <Link to="/" className="font-display text-xl font-bold text-teal">
+    <nav className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
+      <Link
+        to={isSignedIn ? "/dashboard" : "/"}
+        className="font-display text-xl font-bold text-teal"
+      >
         independent<span className="text-coral">.</span>innovators
       </Link>
-      <div className="flex items-center gap-3 font-display text-sm font-bold">
+      <div className="flex flex-wrap items-center gap-1 font-display sm:gap-3 text-sm font-bold">
         <Link to="/clubs" className="px-3">
           Clubs
         </Link>
@@ -26,14 +22,14 @@ export default function SiteNav() {
         <Link to="/projects" className="px-3">
           Projects
         </Link>
-        {user ? (
+        {isLoaded && isSignedIn ? (
           <Link
             to="/dashboard"
             className="rounded-full border-2 border-ink bg-coral px-5 py-2 shadow-[3px_3px_0_#1f2d2d]"
           >
             Dashboard
           </Link>
-        ) : user === false ? (
+        ) : isLoaded ? (
           <>
             <Link to="/login" className="px-3">
               Log in

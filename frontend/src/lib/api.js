@@ -1,8 +1,13 @@
 export async function api(path, options = {}) {
   const isForm = options.body instanceof FormData;
+  // Clerk tokens last about a minute, so ask for a fresh one each time.
+  const token = await window.Clerk?.session?.getToken();
   const res = await fetch(`/api${path}`, {
     ...options,
-    headers: isForm ? {} : { "Content-Type": "application/json" },
+    headers: {
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: options.body
       ? isForm
         ? options.body

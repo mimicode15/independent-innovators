@@ -10,9 +10,11 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    clerk_id: Mapped[str | None] = mapped_column(
+        String(64), unique=True, index=True, default=None
+    )
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     username: Mapped[str] = mapped_column(String(30), unique=True, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255))
     age_band: Mapped[str] = mapped_column(String(10))
     role: Mapped[str] = mapped_column(String(20), default="member")
     status: Mapped[str] = mapped_column(

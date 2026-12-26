@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useAuth } from "@clerk/react";
 
 const features = [
   {
@@ -40,9 +41,14 @@ const features = [
 ];
 
 function Nav() {
+  const { isLoaded, isSignedIn } = useAuth();
+
   return (
     <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-      <Link to="/" className="font-display text-xl font-bold text-teal">
+      <Link
+        to={isSignedIn ? "/dashboard" : "/"}
+        className="font-display text-xl font-bold text-teal"
+      >
         independent<span className="text-coral">.</span>innovators
       </Link>
       <div className="flex items-center gap-3 font-display text-sm font-bold">
@@ -55,21 +61,34 @@ function Nav() {
         <a href="#safety" className="hidden px-3 sm:block">
           Safety
         </a>
-        <Link to="/login" className="px-3">
-          Log in
-        </Link>
-        <Link
-          to="/join"
-          className="rounded-full border-2 border-ink bg-coral px-5 py-2 shadow-[3px_3px_0_#1f2d2d]"
-        >
-          Join
-        </Link>
+        {isLoaded && isSignedIn ? (
+          <Link
+            to="/dashboard"
+            className="rounded-full border-2 border-ink bg-coral px-5 py-2 shadow-[3px_3px_0_#1f2d2d]"
+          >
+            Dashboard
+          </Link>
+        ) : (
+          <>
+            <Link to="/login" className="px-3">
+              Log in
+            </Link>
+            <Link
+              to="/join"
+              className="rounded-full border-2 border-ink bg-coral px-5 py-2 shadow-[3px_3px_0_#1f2d2d]"
+            >
+              Join
+            </Link>
+          </>
+        )}
       </div>
     </nav>
   );
 }
 
 export default function Landing() {
+  const { isSignedIn } = useAuth();
+
   return (
     <div>
       <Nav />
@@ -104,10 +123,10 @@ export default function Landing() {
         </p>
         <div className="mt-8 flex flex-wrap gap-4 font-display font-bold">
           <Link
-            to="/join"
+            to={isSignedIn ? "/dashboard" : "/join"}
             className="rounded-full border-2 border-ink bg-coral px-7 py-3 shadow-[4px_4px_0_#1f2d2d]"
           >
-            Start your journey
+            {isSignedIn ? "Go to your dashboard" : "Start your journey"}
           </Link>
           <a
             href="#features"

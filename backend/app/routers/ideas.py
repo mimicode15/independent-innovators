@@ -169,6 +169,54 @@ def list_ideas(
     }
 
 
+@router.get("/profiles/{username}/ideas")
+def public_user_ideas(
+    username: str,
+    viewer: User | None = Depends(optional_user),
+    db: Session = Depends(get_db),
+):
+    author = db.scalar(select(User).where(User.username == username))
+    if not author or author.status != "active":
+        raise HTTPException(404, "No one here by that name")
+
+    votes = (
+        select(IdeaVote.idea_id, func.count().label("n"))
+        .group_by(IdeaVote.idea_id)
+        .subquery()
+    )
+    comments = (
+        select(IdeaComment.idea_id, func.count().label("n"))
+        .where(IdeaComment.status == "published")
+        .group_by(IdeaComment.idea_id)
+        .subquery()
+    )
+    vote_col = func.coalesce(votes.c.n, 0)
+    comment_col = func.coalesce(comments.c.n, 0)
+
+    rows = db.execute(
+        select(Idea, vote_col, comment_col)
+        .outerjoin(votes, votes.c.idea_id == Idea.id)
+        .outerjoin(comments, comments.c.idea_id == Idea.id)
+        .where(Idea.author_id == author.id, Idea.status == "published")
+        .order_by(Idea.created_at.desc())
+        .limit(50)
+    ).all()
+
+    ids = [r[0].id for r in rows]
+    voted = (
+        set(
+            db.scalars(
+                select(IdeaVote.idea_id).where(
+                    IdeaVote.user_id == viewer.id, IdeaVote.idea_id.in_(ids)
+                )
+            ).all()
+        )
+        if viewer and ids
+        else set()
+    )
+    return [idea_card(i, author.username, v, c, i.id in voted) for i, v, c in rows]
+
+
 @router.post("/ideas", status_code=201)
 def create_idea(
     data: IdeaIn, user: User = Depends(current_user), db: Session = Depends(get_db)

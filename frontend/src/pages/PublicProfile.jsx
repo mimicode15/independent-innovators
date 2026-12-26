@@ -1,25 +1,41 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../lib/api";
+import SiteNav from "../components/SiteNav";
 import ProfileView from "../components/ProfileView";
+import ProjectCard from "../components/ProjectCard";
+import IdeaCard from "../components/IdeaCard";
 import ProgressBar from "../components/ProgressBar";
 import ReportButton from "../components/ReportButton";
 
 export default function PublicProfile() {
   const { username } = useParams();
+  const navigate = useNavigate();
   const [p, setP] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [ideas, setIdeas] = useState([]);
   const [posts, setPosts] = useState([]);
   const [trackers, setTrackers] = useState([]);
+  const [voteError, setVoteError] = useState("");
   const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     setP(null);
     setMissing(false);
+    setProjects([]);
+    setIdeas([]);
     setPosts([]);
     setTrackers([]);
+    setVoteError("");
     api(`/profiles/${username}`)
       .then(setP)
       .catch(() => setMissing(true));
+    api(`/profiles/${username}/projects`)
+      .then(setProjects)
+      .catch(() => {});
+    api(`/profiles/${username}/ideas`)
+      .then(setIdeas)
+      .catch(() => {});
     api(`/profiles/${username}/blog`)
       .then(setPosts)
       .catch(() => {});
@@ -28,16 +44,62 @@ export default function PublicProfile() {
       .catch(() => {});
   }, [username]);
 
+  async function voteIdea(idea) {
+    setVoteError("");
+    try {
+      const r = await api(`/ideas/${idea.id}/vote`, {
+        method: idea.voted ? "DELETE" : "POST",
+      });
+      setIdeas((list) =>
+        list.map((i) =>
+          i.id === idea.id ? { ...i, voted: r.voted, votes: r.votes } : i,
+        ),
+      );
+    } catch (err) {
+      if (err.message === "Not signed in") navigate("/login");
+      else setVoteError(err.message);
+    }
+  }
+
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <Link to="/" className="font-display font-bold text-teal">
-        independent<span className="text-coral">.</span>innovators
-      </Link>
-      <div className="mt-6">
+    <div>
+      <SiteNav />
+      <main className="mx-auto max-w-3xl px-6 pb-16 pt-4">
         {missing && <p className="font-bold">No one here by that name yet.</p>}
         {p && (
           <>
             <ProfileView p={p} />
+
+            {projects.length > 0 && (
+              <section className="mt-8">
+                <h2 className="font-display text-xl font-bold text-teal">
+                  Projects
+                </h2>
+                <div className="mt-3 grid gap-5 sm:grid-cols-2">
+                  {projects.map((proj) => (
+                    <ProjectCard key={proj.slug} p={proj} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {ideas.length > 0 && (
+              <section className="mt-8">
+                <h2 className="font-display text-xl font-bold text-teal">
+                  Ideas
+                </h2>
+                {voteError && (
+                  <p role="alert" className="mt-2 font-bold text-red-700">
+                    {voteError}
+                  </p>
+                )}
+                <div className="mt-3 space-y-4">
+                  {ideas.map((idea) => (
+                    <IdeaCard key={idea.id} idea={idea} onVote={voteIdea} />
+                  ))}
+                </div>
+              </section>
+            )}
 
             {trackers.length > 0 && (
               <section className="mt-8">
@@ -103,7 +165,7 @@ export default function PublicProfile() {
             </div>
           </>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

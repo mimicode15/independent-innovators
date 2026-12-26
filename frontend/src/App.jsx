@@ -21,35 +21,42 @@ import BlogPostPage from "./pages/BlogPostPage";
 import Trackers from "./pages/Trackers";
 import Admin from "./pages/Admin";
 import Safety from "./pages/Safety";
+import Setup from "./pages/Setup";
+import Account from "./pages/Account";
+import SessionGate from "./components/SessionGate";
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Landing />} />
-      <Route path="/join" element={<Auth mode="join" />} />
-      <Route path="/login" element={<Auth mode="login" />} />
-      <Route path="/welcome" element={<Welcome />} />
-      <Route path="/dashboard" element={<Dashboard />} />
-      <Route path="/dashboard/profile" element={<EditProfile />} />
-      <Route path="/dashboard/blog" element={<BlogManage />} />
-      <Route path="/dashboard/blog/new" element={<BlogEditor />} />
-      <Route path="/dashboard/blog/:id/edit" element={<BlogEditor />} />
-      <Route path="/dashboard/trackers" element={<Trackers />} />
-      <Route path="/u/:username" element={<PublicProfile />} />
-      <Route path="/u/:username/blog/:slug" element={<BlogPostPage />} />
-      <Route path="/projects" element={<Directory />} />
-      <Route path="/projects/new" element={<ProjectForm />} />
-      <Route path="/projects/:slug" element={<ProjectDetail />} />
-      <Route path="/projects/:slug/edit" element={<ProjectForm />} />
-      <Route path="/ideas" element={<IdeaGarden />} />
-      <Route path="/ideas/new" element={<IdeaForm />} />
-      <Route path="/ideas/:id" element={<IdeaDetail />} />
-      <Route path="/clubs" element={<Clubs />} />
-      <Route path="/clubs/new" element={<ClubForm />} />
-      <Route path="/clubs/join/:code" element={<ClubInvite />} />
-      <Route path="/clubs/:slug" element={<ClubDetail />} />
-      <Route path="/admin" element={<Admin />} />
-      <Route path="/safety" element={<Safety />} />
-    </Routes>
+    <SessionGate>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/join/*" element={<Auth mode="join" />} />
+        <Route path="/login/*" element={<Auth mode="login" />} />
+        <Route path="/setup" element={<Setup />} />
+        <Route path="/dashboard/account" element={<Account />} />
+        <Route path="/welcome" element={<Welcome />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard/profile" element={<EditProfile />} />
+        <Route path="/dashboard/blog" element={<BlogManage />} />
+        <Route path="/dashboard/blog/new" element={<BlogEditor />} />
+        <Route path="/dashboard/blog/:id/edit" element={<BlogEditor />} />
+        <Route path="/dashboard/trackers" element={<Trackers />} />
+        <Route path="/u/:username" element={<PublicProfile />} />
+        <Route path="/u/:username/blog/:slug" element={<BlogPostPage />} />
+        <Route path="/projects" element={<Directory />} />
+        <Route path="/projects/new" element={<ProjectForm />} />
+        <Route path="/projects/:slug" element={<ProjectDetail />} />
+        <Route path="/projects/:slug/edit" element={<ProjectForm />} />
+        <Route path="/ideas" element={<IdeaGarden />} />
+        <Route path="/ideas/new" element={<IdeaForm />} />
+        <Route path="/ideas/:id" element={<IdeaDetail />} />
+        <Route path="/clubs" element={<Clubs />} />
+        <Route path="/clubs/new" element={<ClubForm />} />
+        <Route path="/clubs/join/:code" element={<ClubInvite />} />
+        <Route path="/clubs/:slug" element={<ClubDetail />} />
+        <Route path="/admin" element={<Admin />} />
+        <Route path="/safety" element={<Safety />} />
+      </Routes>
+    </SessionGate>
   );
 }

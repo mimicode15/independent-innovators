@@ -1,60 +1,43 @@
-# 🌱 Independent Innovators
+# Independent Innovators
 
-**A safe online home for young founders and creators to showcase their work and find collaborators and supporters.**
+A safe online home for young founders and creators (16+) to show their work and
+find collaborators: personal pages, a project directory, clubs, an Idea Garden,
+blogs and goal trackers.
 
-Independent Innovators is LinkedIn's portfolio, Discord's community, and a project directory in one place, built for alternative learners (homeschoolers, roadschoolers, unschoolers) and independent young builders aged 16 to 25. Safety is built into the structure: no 1:1 chats, no romance, AI-assisted and human-reviewed moderation.
-
-> 🚧 Status: MVP in development (10-day build). Not yet live.
-
-## Why this exists
-
-I grew up homeschooled and roadschooled across many countries, and finding peers who build independently was hard. This is the place I wish I'd had.
-
-## Core features
-
-- **Personal pages:** a customizable portfolio site with banner, logo, palette, projects, accomplishments, and blog
-- **Project directory:** searchable listing of projects with links, logos, and sign-up/interest
-- **Clubs:** public or invite-only forums, monitored by AI moderation
-- **Idea Garden:** a public feed to share ideas, get upvotes and real feedback
-- **Private trackers:** Notion-style goals and milestones, optionally shown on your page
-
-## Safety principles
+## Safety rules
 
 1. No one-on-one messaging
 2. No romantic or dating content
-3. AI moderation plus human review, with a report button everywhere
-4. Minimal personal data
+3. Invite-only clubs keep to one age group and need 3+ members before posting
+4. All text passes a blocklist and an AI classifier, which fail closed
 
-## Tech stack
+## Stack
 
-| Layer      | Tools                                     |
-| ---------- | ----------------------------------------- |
-| Frontend   | React, Vite, Tailwind CSS, TanStack Query |
-| Backend    | Python, FastAPI, SQLAlchemy, Alembic      |
-| Database   | PostgreSQL                                |
-| Storage    | S3-compatible bucket (Cloudflare R2)      |
-| Moderation | Anthropic API + keyword filters           |
+React, Vite, Tailwind CSS, React Router, FastAPI, SQLAlchemy, Alembic,
+PostgreSQL 16, Clerk (sign-in), Groq (moderation), Cloudflare R2 (images).
 
-## Project structure
+## Run it locally
 
+Copy the values in `.env.example` into `backend/.env` and `frontend/.env.local`.
+
+```bash
+createdb independent_innovators
+cd backend
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload
 ```
-backend/    FastAPI app (routers, models, services)
-frontend/   React app
-docs/       Project doc, design notes, decisions
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
 ```
 
-## Getting started
+Make yourself an admin after signing up, from `backend/`:
+`python -m scripts.make_admin you@example.com`
 
-Setup instructions coming on Day 1 of the build.
-
-## Design
-
-Colors: coral, teal, cream. Fonts: Comfortaa and Trebuchet MS.
-
-## Roadmap
-
-See [docs/PROJECT_DOC.md](docs/PROJECT_DOC.md).
-
-## Author
-
-Built by Joy Ashby, 2026.
+Full setup and deployment steps: [docs/DEPLOY.md](docs/DEPLOY.md).

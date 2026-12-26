@@ -1,6 +1,6 @@
 import pytest
 
-from app.routers.auth import _attempts, note_attempt, recent_attempts
+from app.core.web import allow
 from app.services.moderation import _flatten, blocklist_hit
 
 
@@ -33,8 +33,7 @@ def test_normal_links_pass(url):
     assert blocklist_hit(_flatten({"link addresses": [url]})) is None
 
 
-def test_attempts_are_counted():
-    _attempts.clear()
-    note_attempt("k")
-    note_attempt("k")
-    assert recent_attempts("k") == 2
+def test_rate_limit():
+    assert allow("k", 2)
+    assert allow("k", 2)
+    assert not allow("k", 2)

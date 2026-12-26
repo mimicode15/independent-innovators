@@ -7,11 +7,11 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.security import read_token
-from app.core.storage import MAX_BYTES, save_image
+from app.core.security import clerk_id_from
+from app.core.storage import MAX_BYTES, is_uploaded_url, save_image
 from app.models.project import Project, ProjectInterest
 from app.models.user import User
-from app.routers.auth import current_user
+from app.routers.auth import current_user, find_member
 from app.routers.profile import CATEGORIES, LinkIn
 from app.services.moderation import changed_only, moderate
 
@@ -25,7 +25,6 @@ LOOKING_FOR = {
     "Customers",
     "Readers",
 }
-LOGO_RE = re.compile(r"^/uploads/[0-9a-f]{32}\.(jpg|png|webp)$")
 MAX_PROJECTS_PER_USER = 10
 RESERVED_SLUGS = {"new", "mine"}  # these would collide with page and API routes
 
@@ -84,7 +83,7 @@ class ProjectIn(BaseModel):
     @field_validator("logo_url")
     @classmethod
     def uploaded_logo(cls, v):
-        if not LOGO_RE.match(v):
+        if not is_uploaded_url(v):
             raise ValueError("Please upload a logo image")
         return v
 
@@ -96,8 +95,8 @@ class ProjectIn(BaseModel):
 
 
 def optional_user(request: Request, db: Session = Depends(get_db)) -> User | None:
-    uid = read_token(request.cookies.get("session", ""))
-    user = db.get(User, uid) if uid else None
+    clerk_id = clerk_id_from(request)
+    user = find_member(db, clerk_id) if clerk_id else None
     # Suspended accounts are treated as signed out.
     return user if user and user.status == "active" else None
 
@@ -202,6 +201,31 @@ def list_projects(
         "total": total,
         "items": [card_out(p, u, counts.get(p.id, 0)) for p, u in rows],
     }
+
+
+@router.get("/profiles/{username}/projects")
+def public_user_projects(username: str, db: Session = Depends(get_db)):
+    owner = db.scalar(select(User).where(User.username == username))
+    if not owner or owner.status != "active":
+        raise HTTPException(404, "No one here by that name")
+    projects = db.scalars(
+        select(Project)
+        .where(Project.owner_id == owner.id)
+        .order_by(Project.created_at.desc())
+    ).all()
+    ids = [p.id for p in projects]
+    counts = (
+        dict(
+            db.execute(
+                select(ProjectInterest.project_id, func.count())
+                .where(ProjectInterest.project_id.in_(ids))
+                .group_by(ProjectInterest.project_id)
+            ).all()
+        )
+        if ids
+        else {}
+    )
+    return [card_out(p, owner.username, counts.get(p.id, 0)) for p in projects]
 
 
 @router.get("/projects/mine")
