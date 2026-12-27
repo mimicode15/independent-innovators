@@ -1,5 +1,6 @@
 """Image uploads: Cloudflare R2 when configured, a local folder otherwise."""
 
+import logging
 import re
 import uuid
 from functools import lru_cache
@@ -9,6 +10,8 @@ import boto3
 from fastapi import HTTPException
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
@@ -76,7 +79,10 @@ def delete_image(url: str | None) -> None:
     if not url or not is_uploaded_url(url):
         return
     name = url.rsplit("/", 1)[1]
-    if url.startswith("/uploads/"):
-        (UPLOAD_DIR / name).unlink(missing_ok=True)
-    elif use_r2():
-        r2().delete_object(Bucket=settings.r2_bucket, Key=name)
+    try:
+        if url.startswith("/uploads/"):
+            (UPLOAD_DIR / name).unlink(missing_ok=True)
+        elif use_r2():
+            r2().delete_object(Bucket=settings.r2_bucket, Key=name)
+    except Exception:
+        logger.warning("Failed to delete orphaned image %s", name, exc_info=True)

@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.core.storage import MAX_BYTES, save_image
+from app.core.storage import MAX_BYTES, delete_image, save_image
 from app.models.profile import Profile
 from app.models.user import User
 from app.routers.auth import current_user
@@ -148,8 +148,11 @@ async def upload_image(
     data = await file.read(MAX_BYTES + 1)
     url = save_image(data)
     p = get_or_create(db, user)
+    old_url = getattr(p, f"{kind}_url")
     setattr(p, f"{kind}_url", url)
     db.commit()
+    if old_url and old_url != url:
+        delete_image(old_url)
     return profile_out(p, user.username)
 
 

@@ -40,13 +40,11 @@ const features = [
   },
 ];
 
-function Nav() {
-  const { isLoaded, isSignedIn } = useAuth();
-
+function Nav({ isLoaded, isSignedIn }) {
   return (
     <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
       <Link
-        to={isSignedIn ? "/dashboard" : "/"}
+        to={isLoaded && isSignedIn ? "/dashboard" : "/"}
         className="font-display text-xl font-bold text-teal"
       >
         independent<span className="text-coral">.</span>innovators
@@ -87,11 +85,11 @@ function Nav() {
 }
 
 export default function Landing() {
-  const { isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn } = useAuth();
 
   return (
     <div>
-      <Nav />
+      <Nav isLoaded={isLoaded} isSignedIn={isSignedIn} />
 
       <header className="mx-auto max-w-6xl px-6 pb-20 pt-14">
         <p className="inline-block -rotate-2 rounded-md border-2 border-ink bg-sun px-3 py-1 font-display text-sm font-bold">
@@ -123,10 +121,10 @@ export default function Landing() {
         </p>
         <div className="mt-8 flex flex-wrap gap-4 font-display font-bold">
           <Link
-            to={isSignedIn ? "/dashboard" : "/join"}
+            to={isLoaded && isSignedIn ? "/dashboard" : "/join"}
             className="rounded-full border-2 border-ink bg-coral px-7 py-3 shadow-[4px_4px_0_#1f2d2d]"
           >
-            {isSignedIn ? "Go to your dashboard" : "Start your journey"}
+            {isLoaded && isSignedIn ? "Go to dashboard" : "Start your journey"}
           </Link>
           <a
             href="#features"
@@ -173,11 +171,21 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="mx-auto max-w-6xl px-6 py-10 text-sm">
-        Independent Innovators. Built by a young founder, for young founders.{" "}
-        <Link to="/safety" className="font-bold underline">
-          Safety and rules
-        </Link>
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-10 text-sm">
+        <span>
+          Independent Innovators. Built by a young founder, for young founders.
+        </span>
+        <div className="flex flex-wrap gap-4 font-bold">
+          <Link to="/safety" className="underline">
+            Safety and rules
+          </Link>
+          <Link to="/privacy" className="underline">
+            Privacy
+          </Link>
+          <Link to="/terms" className="underline">
+            Terms
+          </Link>
+        </div>
       </footer>
     </div>
   );

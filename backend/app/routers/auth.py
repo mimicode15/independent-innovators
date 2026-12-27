@@ -1,5 +1,6 @@
 """Sign-in is handled by Clerk. This links a Clerk user to a local member."""
 
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,6 +10,12 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.security import clerk_id_from
+from app.models.blog import BlogPost
+from app.models.club import Club, ClubMember, ClubPost
+from app.models.idea import Idea, IdeaComment
+from app.models.profile import Profile
+from app.models.project import Project
+from app.models.tracker import Tracker, TrackerItem
 from app.models.user import User
 from app.services import clerk
 from app.services.accounts import delete_account
@@ -105,6 +112,138 @@ def setup(
 @router.get("/me")
 def me(user: User = Depends(current_user)):
     return user_out(user)
+
+
+@router.get("/export")
+def export_me(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    profile = db.get(Profile, user.id)
+    projects = db.scalars(select(Project).where(Project.owner_id == user.id)).all()
+    ideas = db.scalars(select(Idea).where(Idea.author_id == user.id)).all()
+    comments = db.scalars(
+        select(IdeaComment).where(IdeaComment.author_id == user.id)
+    ).all()
+    clubs = db.scalars(
+        select(Club)
+        .join(ClubMember, ClubMember.club_id == Club.id)
+        .where(ClubMember.user_id == user.id)
+    ).all()
+    club_posts = db.scalars(select(ClubPost).where(ClubPost.author_id == user.id)).all()
+    blog_posts = db.scalars(select(BlogPost).where(BlogPost.author_id == user.id)).all()
+    trackers = db.scalars(select(Tracker).where(Tracker.owner_id == user.id)).all()
+    tracker_ids = [t.id for t in trackers]
+    items_by_tracker: dict[int, list[dict]] = {}
+    if tracker_ids:
+        for item in db.scalars(
+            select(TrackerItem).where(TrackerItem.tracker_id.in_(tracker_ids))
+        ).all():
+            items_by_tracker.setdefault(item.tracker_id, []).append(
+                {
+                    "text": item.text,
+                    "done": item.done,
+                    "created_at": item.created_at.isoformat(),
+                }
+            )
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "account": {
+            **user_out(user),
+            "created_at": user.created_at.isoformat(),
+        },
+        "profile": (
+            {
+                "display_name": profile.display_name,
+                "bio": profile.bio,
+                "banner_url": profile.banner_url,
+                "logo_url": profile.logo_url,
+                "accent": profile.accent,
+                "categories": profile.categories or [],
+                "links": profile.links or [],
+                "accomplishments": profile.accomplishments or [],
+                "certs": profile.certs or [],
+            }
+            if profile
+            else None
+        ),
+        "projects": [
+            {
+                "slug": p.slug,
+                "name": p.name,
+                "short_description": p.short_description,
+                "category": p.category,
+                "logo_url": p.logo_url,
+                "website_url": p.website_url,
+                "instagram_url": p.instagram_url,
+                "signup_url": p.signup_url,
+                "other_links": p.other_links or [],
+                "looking_for": p.looking_for or [],
+                "created_at": p.created_at.isoformat(),
+            }
+            for p in projects
+        ],
+        "ideas": [
+            {
+                "id": i.id,
+                "title": i.title,
+                "body": i.body,
+                "tags": i.tags or [],
+                "status": i.status,
+                "created_at": i.created_at.isoformat(),
+            }
+            for i in ideas
+        ],
+        "idea_comments": [
+            {
+                "id": c.id,
+                "idea_id": c.idea_id,
+                "body": c.body,
+                "status": c.status,
+                "created_at": c.created_at.isoformat(),
+            }
+            for c in comments
+        ],
+        "clubs": [
+            {
+                "slug": c.slug,
+                "name": c.name,
+                "description": c.description,
+                "visibility": c.visibility,
+                "created_at": c.created_at.isoformat(),
+            }
+            for c in clubs
+        ],
+        "club_posts": [
+            {
+                "id": p.id,
+                "club_id": p.club_id,
+                "parent_id": p.parent_id,
+                "body": p.body,
+                "status": p.status,
+                "created_at": p.created_at.isoformat(),
+            }
+            for p in club_posts
+        ],
+        "blog_posts": [
+            {
+                "slug": b.slug,
+                "title": b.title,
+                "body": b.body,
+                "is_public": b.is_public,
+                "status": b.status,
+                "created_at": b.created_at.isoformat(),
+                "updated_at": b.updated_at.isoformat(),
+            }
+            for b in blog_posts
+        ],
+        "trackers": [
+            {
+                "title": t.title,
+                "show_on_profile": t.show_on_profile,
+                "created_at": t.created_at.isoformat(),
+                "items": items_by_tracker.get(t.id, []),
+            }
+            for t in trackers
+        ],
+    }
 
 
 @router.delete("/me")

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.security import clerk_id_from
-from app.core.storage import MAX_BYTES, is_uploaded_url, save_image
+from app.core.storage import MAX_BYTES, delete_image, is_uploaded_url, save_image
 from app.models.project import Project, ProjectInterest
 from app.models.user import User
 from app.routers.auth import current_user, find_member
@@ -31,6 +31,14 @@ RESERVED_SLUGS = {"new", "mine"}  # these would collide with page and API routes
 
 def link_addresses(website, instagram, signup, others: list[str]) -> list[str]:
     return [u for u in (website, instagram, signup, *others) if u]
+
+
+def cleanup_unused_logo(db: Session, url: str | None) -> None:
+    if not url:
+        return
+    in_use = db.scalar(select(Project.id).where(Project.logo_url == url).limit(1))
+    if not in_use:
+        delete_image(url)
 
 
 class ProjectIn(BaseModel):
@@ -203,31 +211,6 @@ def list_projects(
     }
 
 
-@router.get("/profiles/{username}/projects")
-def public_user_projects(username: str, db: Session = Depends(get_db)):
-    owner = db.scalar(select(User).where(User.username == username))
-    if not owner or owner.status != "active":
-        raise HTTPException(404, "No one here by that name")
-    projects = db.scalars(
-        select(Project)
-        .where(Project.owner_id == owner.id)
-        .order_by(Project.created_at.desc())
-    ).all()
-    ids = [p.id for p in projects]
-    counts = (
-        dict(
-            db.execute(
-                select(ProjectInterest.project_id, func.count())
-                .where(ProjectInterest.project_id.in_(ids))
-                .group_by(ProjectInterest.project_id)
-            ).all()
-        )
-        if ids
-        else {}
-    )
-    return [card_out(p, owner.username, counts.get(p.id, 0)) for p in projects]
-
-
 @router.get("/projects/mine")
 def my_projects(user: User = Depends(current_user), db: Session = Depends(get_db)):
     projects = db.scalars(
@@ -236,6 +219,19 @@ def my_projects(user: User = Depends(current_user), db: Session = Depends(get_db
         .order_by(Project.created_at.desc())
     ).all()
     return [card_out(p, user.username, interest_count(db, p.id)) for p in projects]
+
+
+@router.get("/profiles/{username}/projects")
+def public_projects(username: str, db: Session = Depends(get_db)):
+    owner = db.scalar(select(User).where(User.username == username))
+    if not owner or owner.status != "active":
+        raise HTTPException(404, "No one here by that name")
+    projects = db.scalars(
+        select(Project)
+        .where(Project.owner_id == owner.id)
+        .order_by(Project.created_at.desc())
+    ).all()
+    return [card_out(p, owner.username, interest_count(db, p.id)) for p in projects]
 
 
 @router.post("/projects", status_code=201)
@@ -334,9 +330,12 @@ def update_project(
             },
         ),
     )
+    old_logo = p.logo_url
     for key, value in data.model_dump().items():
         setattr(p, key, value)
     db.commit()
+    if old_logo and old_logo != p.logo_url:
+        cleanup_unused_logo(db, old_logo)
     return {"slug": p.slug}
 
 
@@ -347,8 +346,10 @@ def delete_project(
     p, _ = get_project(db, slug)
     if p.owner_id != user.id:
         raise HTTPException(403, "This is not your project")
+    old_logo = p.logo_url
     db.delete(p)
     db.commit()
+    cleanup_unused_logo(db, old_logo)
     return {"ok": True}
 
 
