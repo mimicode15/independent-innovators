@@ -1,4 +1,4 @@
-"""Image uploads: Cloudflare R2 when configured, a local folder otherwise."""
+"""Image uploads: S3-compatible storage (Supabase Storage or R2) when configured, local folder otherwise."""
 
 import logging
 import re
@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import boto3
+from botocore.config import Config
 from fastapi import HTTPException
 
 from app.core.config import settings
@@ -26,12 +27,17 @@ def use_r2() -> bool:
 
 @lru_cache
 def r2():
+    endpoint = (
+        settings.r2_endpoint_url
+        or f"https://{settings.r2_account_id}.r2.cloudflarestorage.com"
+    )
     return boto3.client(
         "s3",
-        endpoint_url=f"https://{settings.r2_account_id}.r2.cloudflarestorage.com",
+        endpoint_url=endpoint,
         aws_access_key_id=settings.r2_access_key_id,
         aws_secret_access_key=settings.r2_secret_access_key,
-        region_name="auto",
+        region_name=settings.r2_region or "auto",
+        config=Config(s3={"addressing_style": "path"}),
     )
 
 
