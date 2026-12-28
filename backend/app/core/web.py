@@ -41,12 +41,12 @@ def content_security_policy() -> str:
     return "; ".join(
         [
             "default-src 'self'",
-            f"script-src 'self' {clerk} https://challenges.cloudflare.com",
-            f"connect-src 'self' {clerk} https://clerk-telemetry.com",
+            f"script-src 'self' 'unsafe-inline' {clerk} https://challenges.cloudflare.com https://*.protect.clerk.com",
+            f"connect-src 'self' {clerk} https://challenges.cloudflare.com https://*.protect.clerk.com:* https://clerk-telemetry.com",
             f"img-src 'self' data: https://img.clerk.com {images}".strip(),
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
             "font-src 'self' https://fonts.gstatic.com",
-            "frame-src https://challenges.cloudflare.com",
+            "frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com",
             "worker-src 'self' blob:",
             "object-src 'none'",
             "base-uri 'self'",
