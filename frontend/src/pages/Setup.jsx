@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "@clerk/react";
 import { api } from "../lib/api";
 import { inputClass } from "../lib/options";
@@ -37,6 +37,10 @@ export default function Setup() {
         <h1 className="font-display text-2xl font-bold text-teal">
           One more step
         </h1>
+        <p className="text-sm text-ink/80">
+          Independent Innovators is for makers ages 16–25. Users under 16 are
+          not permitted.
+        </p>
         <label className="block font-bold">
           Username
           <input
@@ -61,22 +65,48 @@ export default function Setup() {
             <option value="18+">I am 18 or older</option>
           </select>
         </label>
-        <label className="flex gap-2 text-sm">
+        <label className="flex items-start gap-2.5 text-sm leading-snug">
           <input
             type="checkbox"
+            className="mt-1 h-4 w-4 shrink-0"
             checked={f.accepted_rules}
             onChange={(e) => setF({ ...f, accepted_rules: e.target.checked })}
             required
           />
-          I agree to the community rules: be kind, keep it public, no romance,
-          protect privacy, give honest feedback.
+          <span>
+            I confirm I am at least 16 years old and agree to the{" "}
+            <Link
+              to="/safety"
+              target="_blank"
+              className="font-bold text-teal underline"
+            >
+              community rules
+            </Link>{" "}
+            (be kind, keep it public, no romance, protect privacy), the{" "}
+            <Link
+              to="/terms"
+              target="_blank"
+              className="font-bold text-teal underline"
+            >
+              Terms of Service
+            </Link>
+            , and the{" "}
+            <Link
+              to="/privacy"
+              target="_blank"
+              className="font-bold text-teal underline"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </span>
         </label>
         {error && (
           <p role="alert" className="font-bold text-red-700">
             {error}
           </p>
         )}
-        <button className="w-full rounded-full border-2 border-ink bg-coral py-3 font-display font-bold shadow-[3px_3px_0_#1f2d2d]">
+        <button className="ii-btn min-h-[44px] w-full rounded-full border-2 border-ink bg-coral py-3 font-display font-bold shadow-[4px_4px_0_#1f2d2d]">
           Finish
         </button>
       </form>

@@ -14,6 +14,7 @@
 body {
   margin: 0;
   color: var(--color-ink);
+  font-size: 17px;
   background-color: var(--color-cream);
   background-image:
     linear-gradient(rgba(17, 122, 122, 0.16) 1px, transparent 1px),
@@ -25,4 +26,208 @@ body {
     128px 128px,
     32px 32px,
     32px 32px;
+}
+
+/* 3px teal focus ring for keyboard accessibility */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+/* Tactile cardstock surfaces & pill buttons */
+.ii-card {
+  border: 2px solid var(--color-ink);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 var(--color-teal);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1.35, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.ii-card:hover {
+  transform: translateY(-4px) rotate(0.5deg);
+  box-shadow: 7px 7px 0 var(--color-teal);
+}
+
+.ii-btn {
+  min-height: 44px;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1.35, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.ii-btn:hover {
+  transform: translate(-1px, -1px);
+}
+
+.ii-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--color-ink);
+}
+
+/* Custom Gyroscope Cursor hides native pointer on non-text areas */
+body.ii-custom-cursor,
+body.ii-custom-cursor a,
+body.ii-custom-cursor button,
+body.ii-custom-cursor [role="button"],
+body.ii-custom-cursor label {
+  cursor: none;
+}
+
+body.ii-custom-cursor input,
+body.ii-custom-cursor textarea,
+body.ii-custom-cursor select,
+body.ii-custom-cursor [contenteditable="true"] {
+  cursor: text;
+}
+
+/* Micro-animations (< 400ms, spring feel) */
+@keyframes ii-word-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) rotate(-1.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+.ii-word-reveal {
+  display: inline-block;
+  animation: ii-word-in 360ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+@keyframes ii-draw {
+  from {
+    stroke-dashoffset: 240;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ii-draw-underline {
+  stroke-dasharray: 240;
+  stroke-dashoffset: 0;
+  animation: ii-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+@keyframes ii-stamp-pop {
+  0% {
+    transform: scale(1.22) rotate(-4deg);
+  }
+  60% {
+    transform: scale(0.95) rotate(1deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.ii-stamp {
+  animation: ii-stamp-pop 320ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes ii-sprout-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.2) rotate(-6deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.ii-sprout-bounce {
+  animation: ii-sprout-pop 320ms cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes ii-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.ii-blink {
+  animation: ii-blink 900ms steps(1) infinite;
+}
+
+@keyframes ii-confetti-fall {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, 48px)) rotate(var(--rot, 140deg)) scale(0.75);
+  }
+}
+
+.ii-confetti-piece {
+  animation: ii-confetti-fall 390ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+
+/* Subtle halftone dot patch for feature cards */
+.ii-halftone {
+  background-image: radial-gradient(var(--color-ink) 1.25px, transparent 1.25px);
+  background-size: 7px 7px;
+}
+
+/* Club pass perforated notch helpers */
+.ii-pass-notch {
+  position: relative;
+}
+
+.ii-pass-notch::before,
+.ii-pass-notch::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: var(--color-cream);
+  border: 2px solid var(--color-ink);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.ii-pass-notch::before {
+  left: -11px;
+}
+
+.ii-pass-notch::after {
+  right: -11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ii-card,
+  .ii-card:hover,
+  .ii-btn,
+  .ii-btn:hover,
+  .ii-btn:active {
+    transition: none;
+    transform: none;
+  }
+  .ii-word-reveal,
+  .ii-draw-underline,
+  .ii-stamp,
+  .ii-sprout-bounce,
+  .ii-blink,
+  .ii-confetti-piece {
+    animation: none;
+  }
 }

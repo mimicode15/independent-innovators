@@ -27,6 +27,7 @@ import Account from "./pages/Account";
 import ErrorBoundary from "./components/ErrorBoundary";
 import SessionGate from "./components/SessionGate";
 import SiteNav from "./components/SiteNav";
+import GyroscopeCursor from "./components/GyroscopeCursor";
 
 function NotFound() {
   return (
@@ -46,7 +47,7 @@ function NotFound() {
           </p>
           <Link
             to="/"
-            className="mt-6 inline-block rounded-full border-2 border-ink bg-coral px-6 py-2 font-display text-sm font-bold shadow-[3px_3px_0_#1f2d2d]"
+            className="ii-btn mt-6 inline-flex items-center rounded-full border-2 border-ink bg-coral px-6 py-2 font-display text-sm font-bold shadow-[4px_4px_0_#1f2d2d]"
           >
             Back to home
           </Link>
@@ -59,6 +60,7 @@ function NotFound() {
 export default function App() {
   return (
     <ErrorBoundary>
+      <GyroscopeCursor />
       <SessionGate>
         <Routes>
           <Route path="/" element={<Landing />} />

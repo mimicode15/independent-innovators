@@ -4,19 +4,209 @@ import { api } from "../lib/api";
 import { inputClass } from "../lib/options";
 import SiteNav from "../components/SiteNav";
 
-function ClubCard({ c }) {
+const AVATAR_COLORS = ["bg-mint", "bg-sun", "bg-coral/40"];
+
+function clubInitials(name = "") {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return [words[0][0].toUpperCase(), words[1][0].toUpperCase()];
+  }
+  const ch = (words[0] || "C")[0].toUpperCase();
+  return [ch, "✦"];
+}
+
+function ClubPass({ c, onPreview }) {
+  const isInvite = c.visibility === "invite";
+  const chips = clubInitials(c.name);
+  const countChips = Math.min(3, Math.max(1, c.member_count || 1));
+
   return (
-    <Link
-      to={`/clubs/${c.slug}`}
-      className="block rounded-2xl border-2 border-ink bg-white p-5 shadow-[5px_5px_0_#117a7a] transition hover:-translate-y-1"
+    <article className="ii-card ii-pass-notch flex flex-col justify-between bg-white p-5">
+      <div>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-sun font-display text-lg font-bold shadow-[2px_2px_0_#1f2d2d]"
+            >
+              {chips[0]}
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-[10px] font-bold uppercase tracking-widest text-ink/60">
+                Club Pass
+              </p>
+              <Link
+                to={`/clubs/${c.slug}`}
+                className="font-display text-lg font-bold leading-snug hover:text-teal hover:underline"
+              >
+                {c.name}
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <p className="mt-3 line-clamp-3 text-sm leading-relaxed">
+          {c.description}
+        </p>
+      </div>
+
+      <div className="mt-4 border-t-2 border-dashed border-ink/25 pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Shield badge */}
+          {isInvite ? (
+            <span className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-sun px-3 py-1 font-display text-xs font-bold">
+              <span aria-hidden="true">🔒</span> Invite only
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-teal px-3 py-1 font-display text-xs font-bold text-cream">
+              <span aria-hidden="true">🛡</span> Public &amp; moderated
+            </span>
+          )}
+
+          {/* Real member count + fanning badges */}
+          <div className="group flex items-center gap-2">
+            <div
+              aria-hidden="true"
+              className="flex -space-x-2 transition-all duration-200 group-hover:space-x-0.5"
+            >
+              {Array.from({ length: countChips }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`flex h-7 w-7 items-center justify-center rounded-full border-2 border-ink font-display text-[11px] font-bold ${AVATAR_COLORS[i % AVATAR_COLORS.length]}`}
+                >
+                  {i === 0 ? chips[0] : i === 1 ? chips[1] : "+"}
+                </span>
+              ))}
+            </div>
+            <span className="text-xs font-bold text-teal">
+              {c.member_count} {c.member_count === 1 ? "member" : "members"}
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onPreview(c)}
+            className="ii-btn rounded-full border-2 border-ink bg-cream px-4 py-1.5 font-display text-xs font-bold shadow-[2px_2px_0_#1f2d2d]"
+          >
+            Peek threads
+          </button>
+          <Link
+            to={`/clubs/${c.slug}`}
+            className="ii-btn inline-flex items-center rounded-full border-2 border-ink bg-coral px-4 py-1.5 font-display text-xs font-bold shadow-[2px_2px_0_#1f2d2d]"
+          >
+            Open club &rarr;
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function ClubDrawer({ club, onClose }) {
+  const [detail, setDetail] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setDetail(null);
+    setError("");
+    api(`/clubs/${club.slug}`)
+      .then(setDetail)
+      .catch((e) => setError(e.message));
+
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [club.slug, onClose]);
+
+  const posts = detail?.posts || [];
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="drawer-club-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex justify-end bg-ink/45"
     >
-      <h3 className="font-display text-lg font-bold">{c.name}</h3>
-      <p className="mt-2 line-clamp-3">{c.description}</p>
-      <p className="mt-3 text-sm font-bold text-teal">
-        {c.member_count} {c.member_count === 1 ? "member" : "members"}
-        {c.visibility === "invite" && " · invite-only"}
-      </p>
-    </Link>
+      <div className="flex h-full w-full max-w-md flex-col border-l-2 border-ink bg-cream p-6 shadow-[-6px_0_0_#117a7a]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full border-2 border-ink bg-teal px-2.5 py-0.5 font-display text-[11px] font-bold text-cream">
+                {club.visibility === "invite"
+                  ? "Invite only"
+                  : "Public & moderated"}
+              </span>
+              <span className="rounded-full border-2 border-ink bg-sun px-2.5 py-0.5 font-display text-[11px] font-bold">
+                {club.member_count}{" "}
+                {club.member_count === 1 ? "member" : "members"}
+              </span>
+            </div>
+            <h2
+              id="drawer-club-title"
+              className="mt-2 font-display text-2xl font-bold text-teal"
+            >
+              {club.name}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close drawer"
+            className="ii-btn inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-white font-display font-bold shadow-[2px_2px_0_#1f2d2d]"
+          >
+            ✕
+          </button>
+        </div>
+
+        <p className="mt-2 text-sm">{club.description}</p>
+
+        <div className="mt-4 flex-1 overflow-y-auto border-t-2 border-dashed border-ink/25 pt-4">
+          <p className="font-display text-xs font-bold uppercase tracking-wide text-teal">
+            Recent club threads
+          </p>
+          {error && (
+            <p role="alert" className="mt-3 text-sm font-bold text-red-700">
+              {error}
+            </p>
+          )}
+          {!detail && !error && (
+            <p className="mt-3 text-sm opacity-70">Loading threads...</p>
+          )}
+          {detail && posts.length === 0 && (
+            <p className="mt-3 rounded-xl border-2 border-dashed border-ink/40 bg-white/70 p-4 text-sm">
+              No threads yet. Open the club to start the first conversation.
+            </p>
+          )}
+          <ul className="mt-3 space-y-3">
+            {posts.slice(0, 8).map((post) => (
+              <li
+                key={post.id}
+                className="rounded-xl border-2 border-ink bg-white p-3.5 shadow-[3px_3px_0_#117a7a]"
+              >
+                <p className="text-xs font-bold text-teal">@{post.author}</p>
+                <p className="mt-1 whitespace-pre-line text-sm">{post.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="mt-4 pt-2">
+          <Link
+            to={`/clubs/${club.slug}`}
+            className="ii-btn flex w-full items-center justify-center rounded-full border-2 border-ink bg-coral py-2.5 font-display text-sm font-bold shadow-[4px_4px_0_#1f2d2d]"
+          >
+            Open full club room &rarr;
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -26,6 +216,7 @@ export default function Clubs() {
   const [mine, setMine] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
+  const [previewClub, setPreviewClub] = useState(null);
 
   useEffect(() => {
     api("/clubs/mine")
@@ -50,61 +241,77 @@ export default function Clubs() {
     <div>
       <SiteNav />
       <main className="mx-auto max-w-6xl px-6 pb-16">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="font-display text-3xl font-bold text-teal">Clubs</h1>
-            <p className="mt-1">
-              Group spaces for your project, your crew, or your craft.
-              Everything happens in the open.
-            </p>
+        <div className="text-center">
+          <h1 className="font-display text-3xl font-bold text-teal sm:text-4xl">
+            Clubs
+          </h1>
+          <p className="mx-auto mt-2 max-w-xl">
+            Group spaces for your project, your crew, or your craft. Public
+            clubs are open and moderated; invite-only clubs are age-grouped and
+            unlock at 3+ members.
+          </p>
+          <div className="mt-5">
+            <Link
+              to="/clubs/new"
+              className="ii-btn inline-flex items-center rounded-full border-2 border-ink bg-coral px-6 py-2.5 font-display font-bold shadow-[4px_4px_0_#1f2d2d]"
+            >
+              + Start a club
+            </Link>
           </div>
-          <Link
-            to="/clubs/new"
-            className="rounded-full border-2 border-ink bg-coral px-6 py-2 font-display font-bold shadow-[3px_3px_0_#1f2d2d]"
-          >
-            + Start a club
-          </Link>
         </div>
 
         {mine.length > 0 && (
-          <section className="mt-8">
-            <h2 className="font-display text-xl font-bold">My clubs</h2>
-            <div className="mt-3 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <section className="mt-10">
+            <h2 className="font-display text-xl font-bold text-teal">
+              My club passes
+            </h2>
+            <div className="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {mine.map((c) => (
-                <ClubCard key={c.slug} c={c} />
+                <ClubPass key={c.slug} c={c} onPreview={setPreviewClub} />
               ))}
             </div>
           </section>
         )}
 
-        <h2 className="mt-10 font-display text-xl font-bold">Public clubs</h2>
-        <input
-          className={`${inputClass} mt-3 max-w-md`}
-          type="search"
-          placeholder="Search clubs..."
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label="Search clubs"
-        />
-        {error && (
-          <p role="alert" className="mt-4 font-bold text-red-700">
-            {error}
-          </p>
-        )}
-        {loaded && clubs.length === 0 && !error && (
-          <p className="mt-6 rounded-2xl border-2 border-dashed border-ink p-8 text-center">
-            No clubs yet.{" "}
-            <Link to="/clubs/new" className="font-bold underline">
-              Start the first one.
-            </Link>
-          </p>
-        )}
-        <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {clubs.map((c) => (
-            <ClubCard key={c.slug} c={c} />
-          ))}
-        </div>
+        <section className="mt-10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-xl font-bold text-teal">
+              Public clubs
+            </h2>
+            <input
+              className={`${inputClass} max-w-xs`}
+              type="search"
+              placeholder="Search clubs..."
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              aria-label="Search clubs"
+            />
+          </div>
+
+          {error && (
+            <p role="alert" className="mt-4 font-bold text-red-700">
+              {error}
+            </p>
+          )}
+          {loaded && clubs.length === 0 && !error && (
+            <p className="mt-6 rounded-2xl border-2 border-dashed border-ink bg-white/70 p-8 text-center">
+              No public clubs match that yet.{" "}
+              <Link to="/clubs/new" className="font-bold text-teal underline">
+                Start the first one.
+              </Link>
+            </p>
+          )}
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {clubs.map((c) => (
+              <ClubPass key={c.slug} c={c} onPreview={setPreviewClub} />
+            ))}
+          </div>
+        </section>
       </main>
+
+      {previewClub && (
+        <ClubDrawer club={previewClub} onClose={() => setPreviewClub(null)} />
+      )}
     </div>
   );
 }

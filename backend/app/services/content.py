@@ -1,6 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.storage import delete_image
 from app.models.blog import BlogPost
 from app.models.club import Club, ClubPost
 from app.models.idea import Idea, IdeaComment
@@ -68,12 +69,17 @@ def remove_content(db: Session, content_type: str, target: str) -> None:
     if content_type == "profile":
         p = db.get(Profile, obj.id)
         if p:
+            old_banner, old_logo = p.banner_url, p.logo_url
             p.display_name = obj.username
             p.bio = p.banner_url = p.logo_url = None
             p.links, p.accomplishments, p.certs = [], [], []
+            delete_image(old_banner)
+            delete_image(old_logo)
         for t in db.scalars(select(Tracker).where(Tracker.owner_id == obj.id)).all():
             t.show_on_profile = False
     elif content_type == "project":
+        old_logo = obj.logo_url
         db.delete(obj)
+        delete_image(old_logo)
     else:
         obj.status = "removed"
