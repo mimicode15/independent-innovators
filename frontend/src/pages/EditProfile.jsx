@@ -6,13 +6,31 @@ import PalettePicker from "../components/PalettePicker";
 import ImageUpload from "../components/ImageUpload";
 import ProfileView from "../components/ProfileView";
 
-function StringList({ label, items, setItems, max, placeholder }) {
-  const [text, setText] = useState("");
+function formatLink(label, url) {
+  let u = url.trim();
+  if (!u) return null;
+  if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
+  const cleanLabel = (label.trim() || u.replace(/^https?:\/\//i, "")).slice(
+    0,
+    40,
+  );
+  return { label: cleanLabel, url: u };
+}
+
+function StringList({
+  label,
+  items,
+  setItems,
+  max,
+  placeholder,
+  draft,
+  setDraft,
+}) {
   function add() {
-    const t = text.trim();
+    const t = draft.trim();
     if (!t || items.length >= max) return;
     setItems([...items, t]);
-    setText("");
+    setDraft("");
   }
   return (
     <div className="mt-6">
@@ -38,9 +56,15 @@ function StringList({ label, items, setItems, max, placeholder }) {
         <input
           className={inputClass}
           maxLength={200}
-          value={text}
+          value={draft}
           placeholder={placeholder}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
           aria-label={label}
         />
         <button
@@ -55,16 +79,21 @@ function StringList({ label, items, setItems, max, placeholder }) {
   );
 }
 
-function LinkList({ links, setLinks }) {
-  const [label, setLabel] = useState("");
-  const [url, setUrl] = useState("");
+function LinkList({
+  links,
+  setLinks,
+  draftLabel,
+  setDraftLabel,
+  draftUrl,
+  setDraftUrl,
+}) {
   function add() {
-    let u = url.trim();
-    if (!u || links.length >= 10) return;
-    if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
-    setLinks([...links, { label: label.trim() || u, url: u }]);
-    setLabel("");
-    setUrl("");
+    if (links.length >= 10) return;
+    const item = formatLink(draftLabel, draftUrl);
+    if (!item) return;
+    setLinks([...links, item]);
+    setDraftLabel("");
+    setDraftUrl("");
   }
   return (
     <div className="mt-6">
@@ -95,16 +124,28 @@ function LinkList({ links, setLinks }) {
           className={inputClass}
           maxLength={40}
           placeholder="Label"
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
+          value={draftLabel}
+          onChange={(e) => setDraftLabel(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
           aria-label="Link label"
         />
         <input
           className={inputClass}
           maxLength={300}
           placeholder="https://..."
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          value={draftUrl}
+          onChange={(e) => setDraftUrl(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
           aria-label="Link address"
         />
         <button
@@ -123,6 +164,10 @@ export default function EditProfile() {
   const navigate = useNavigate();
   const [p, setP] = useState(null);
   const [msg, setMsg] = useState("");
+  const [draftLinkLabel, setDraftLinkLabel] = useState("");
+  const [draftLinkUrl, setDraftLinkUrl] = useState("");
+  const [draftAcc, setDraftAcc] = useState("");
+  const [draftCert, setDraftCert] = useState("");
 
   useEffect(() => {
     api("/profile/me")
@@ -146,29 +191,37 @@ export default function EditProfile() {
   async function save() {
     setMsg("");
     try {
-      const {
-        display_name,
-        bio,
-        accent,
-        categories,
-        links,
-        accomplishments,
-        certs,
-      } = p;
-      setP(
-        await api("/profile/me", {
-          method: "PUT",
-          body: {
-            display_name,
-            bio,
-            accent,
-            categories,
-            links,
-            accomplishments,
-            certs,
-          },
-        }),
-      );
+      const pendingLink =
+        p.links.length < 10 ? formatLink(draftLinkLabel, draftLinkUrl) : null;
+      const nextLinks = pendingLink ? [...p.links, pendingLink] : p.links;
+      const nextAcc =
+        draftAcc.trim() && p.accomplishments.length < 20
+          ? [...p.accomplishments, draftAcc.trim()]
+          : p.accomplishments;
+      const nextCerts =
+        draftCert.trim() && p.certs.length < 20
+          ? [...p.certs, draftCert.trim()]
+          : p.certs;
+
+      const saved = await api("/profile/me", {
+        method: "PUT",
+        body: {
+          display_name: p.display_name,
+          bio: p.bio,
+          accent: p.accent,
+          categories: p.categories,
+          links: nextLinks,
+          accomplishments: nextAcc,
+          certs: nextCerts,
+        },
+      });
+      setP(saved);
+      if (pendingLink) {
+        setDraftLinkLabel("");
+        setDraftLinkUrl("");
+      }
+      if (draftAcc.trim()) setDraftAcc("");
+      if (draftCert.trim()) setDraftCert("");
       setMsg("Saved!");
     } catch (err) {
       setMsg(err.message);
@@ -235,13 +288,22 @@ export default function EditProfile() {
             ))}
           </div>
 
-          <LinkList links={p.links} setLinks={set("links")} />
+          <LinkList
+            links={p.links}
+            setLinks={set("links")}
+            draftLabel={draftLinkLabel}
+            setDraftLabel={setDraftLinkLabel}
+            draftUrl={draftLinkUrl}
+            setDraftUrl={setDraftLinkUrl}
+          />
           <StringList
             label="Accomplishments"
             items={p.accomplishments}
             setItems={set("accomplishments")}
             max={20}
             placeholder="Published 10 issues of my zine"
+            draft={draftAcc}
+            setDraft={setDraftAcc}
           />
           <StringList
             label="Certifications"
@@ -249,6 +311,8 @@ export default function EditProfile() {
             setItems={set("certs")}
             max={20}
             placeholder="Python for Everybody, Coursera"
+            draft={draftCert}
+            setDraft={setDraftCert}
           />
 
           <div className="mt-8 flex items-center gap-4">

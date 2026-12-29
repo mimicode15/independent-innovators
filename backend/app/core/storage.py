@@ -8,6 +8,7 @@ from pathlib import Path
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 from fastapi import HTTPException
 
 from app.core.config import settings
@@ -37,7 +38,12 @@ def r2():
         aws_access_key_id=settings.r2_access_key_id,
         aws_secret_access_key=settings.r2_secret_access_key,
         region_name=settings.r2_region or "auto",
-        config=Config(s3={"addressing_style": "path"}),
+        config=Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "path"},
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        ),
     )
 
 
@@ -73,9 +79,16 @@ def save_image(data: bytes) -> str:
         raise HTTPException(400, "Please upload a PNG, JPG, or WebP image")
     name = f"{uuid.uuid4().hex}.{ext}"
     if use_r2():
-        r2().put_object(
-            Bucket=settings.r2_bucket, Key=name, Body=data, ContentType=TYPES[ext]
-        )
+        try:
+            r2().put_object(
+                Bucket=settings.r2_bucket,
+                Key=name,
+                Body=data,
+                ContentType=TYPES[ext],
+            )
+        except ClientError:
+            logger.exception("S3 image upload failed for bucket %s", settings.r2_bucket)
+            raise HTTPException(502, "Image upload failed. Please try again.")
         return f"{settings.r2_public_url.rstrip('/')}/{name}"
     (UPLOAD_DIR / name).write_bytes(data)
     return f"/uploads/{name}"

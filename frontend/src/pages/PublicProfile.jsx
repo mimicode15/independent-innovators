@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "@clerk/react";
 import { api } from "../lib/api";
 import SiteNav from "../components/SiteNav";
 import ProfileView from "../components/ProfileView";
@@ -11,13 +12,25 @@ import ReportButton from "../components/ReportButton";
 export default function PublicProfile() {
   const { username } = useParams();
   const navigate = useNavigate();
+  const { isSignedIn } = useAuth();
   const [p, setP] = useState(null);
+  const [myUsername, setMyUsername] = useState(null);
   const [projects, setProjects] = useState([]);
   const [ideas, setIdeas] = useState([]);
   const [posts, setPosts] = useState([]);
   const [trackers, setTrackers] = useState([]);
   const [voteError, setVoteError] = useState("");
   const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    if (!isSignedIn) {
+      setMyUsername(null);
+      return;
+    }
+    api("/auth/me")
+      .then((u) => setMyUsername(u.username))
+      .catch(() => setMyUsername(null));
+  }, [isSignedIn]);
 
   useEffect(() => {
     setP(null);
@@ -60,6 +73,9 @@ export default function PublicProfile() {
       else setVoteError(err.message);
     }
   }
+
+  const isOwnProfile =
+    myUsername && p && myUsername.toLowerCase() === p.username.toLowerCase();
 
   return (
     <div>
@@ -160,9 +176,11 @@ export default function PublicProfile() {
               </section>
             )}
 
-            <div className="mt-6">
-              <ReportButton contentType="profile" target={p.username} />
-            </div>
+            {!isOwnProfile && (
+              <div className="mt-6">
+                <ReportButton contentType="profile" target={p.username} />
+              </div>
+            )}
           </>
         )}
       </main>
