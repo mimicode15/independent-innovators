@@ -1,93 +1,70 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import SiteNav from "../components/SiteNav";
 import ProfileView from "../components/ProfileView";
 import ProjectCard from "../components/ProjectCard";
-import IdeaCard from "../components/IdeaCard";
 import ProgressBar from "../components/ProgressBar";
 import ReportButton from "../components/ReportButton";
 
 export default function PublicProfile() {
   const { username } = useParams();
-  const navigate = useNavigate();
   const [p, setP] = useState(null);
-  const [me, setMe] = useState(null);
+  const [badges, setBadges] = useState([]);
   const [projects, setProjects] = useState([]);
-  const [ideas, setIdeas] = useState([]);
   const [posts, setPosts] = useState([]);
   const [trackers, setTrackers] = useState([]);
-  const [missing, setMissing] = useState(false);
-  const [voteError, setVoteError] = useState("");
+  const [me, setMe] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api("/auth/me")
-      .then(setMe)
-      .catch(() => setMe(null));
-  }, []);
-
-  useEffect(() => {
+    setError("");
     setP(null);
-    setProjects([]);
-    setIdeas([]);
-    setPosts([]);
-    setTrackers([]);
-    setMissing(false);
-    setVoteError("");
-    api(`/profiles/${username}`)
-      .then((prof) => {
-        setP(prof);
-        api(`/profiles/${username}/projects`)
+    api(`/profiles/${encodeURIComponent(username)}`)
+      .then((profile) => {
+        setP(profile);
+        api(`/profiles/${encodeURIComponent(username)}/badges`)
+          .then((b) => setBadges(b.badges || []))
+          .catch(() => {});
+        api(`/projects?owner=${encodeURIComponent(username)}`)
           .then(setProjects)
           .catch(() => {});
-        api(`/profiles/${username}/ideas`)
-          .then(setIdeas)
-          .catch(() => {});
-        api(`/profiles/${username}/blog`)
+        api(`/profiles/${encodeURIComponent(username)}/blog`)
           .then(setPosts)
           .catch(() => {});
-        api(`/profiles/${username}/trackers`)
+        api(`/profiles/${encodeURIComponent(username)}/trackers`)
           .then(setTrackers)
           .catch(() => {});
       })
-      .catch(() => setMissing(true));
+      .catch((e) => setError(e.message));
+    api("/auth/me")
+      .then(setMe)
+      .catch(() => {});
   }, [username]);
 
-  async function voteIdea(idea) {
-    setVoteError("");
-    try {
-      const r = await api(`/ideas/${idea.id}/vote`, {
-        method: idea.voted ? "DELETE" : "POST",
-      });
-      setIdeas((list) =>
-        list.map((i) =>
-          i.id === idea.id ? { ...i, voted: r.voted, votes: r.votes } : i,
-        ),
-      );
-    } catch (err) {
-      if (err.message === "Not signed in" || err.message.includes("HTTP 401"))
-        navigate("/login");
-      else setVoteError(err.message);
-    }
-  }
-
-  const isOwnProfile =
-    Boolean(me?.username) &&
-    Boolean(p?.username) &&
-    me.username.toLowerCase() === p.username.toLowerCase();
+  const isOwnProfile = !!(me && p && me.username === p.username);
 
   return (
     <div>
       <SiteNav />
-      <main className="mx-auto max-w-4xl px-6 pb-16">
-        {missing && (
-          <p className="rounded-2xl border-2 border-ink bg-white p-6 text-center font-bold">
-            We could not find anyone by that name.
-          </p>
+      <main className="mx-auto max-w-4xl px-4 pb-16 pt-2 sm:px-6">
+        {error && (
+          <div className="rounded-2xl border-2 border-ink bg-white p-8 text-center shadow-[6px_6px_0_#117a7a]">
+            <h1 className="font-display text-2xl font-bold text-teal">
+              {error}
+            </h1>
+            <Link
+              to="/projects"
+              className="ii-btn mt-4 inline-flex items-center rounded-full border-2 border-ink bg-coral px-5 py-2 font-display text-sm font-bold shadow-[3px_3px_0_#1f2d2d]"
+            >
+              Browse projects
+            </Link>
+          </div>
         )}
+
         {p && (
           <>
-            <ProfileView p={p} />
+            <ProfileView p={p} badges={badges} />
 
             {projects.length > 0 && (
               <section className="mt-10">
@@ -95,26 +72,8 @@ export default function PublicProfile() {
                   Projects
                 </h2>
                 <div className="mt-4 grid gap-6 sm:grid-cols-2">
-                  {projects.map((proj) => (
-                    <ProjectCard key={proj.slug} p={proj} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {ideas.length > 0 && (
-              <section className="mt-10">
-                <h2 className="font-display text-xl font-bold text-teal">
-                  Ideas
-                </h2>
-                {voteError && (
-                  <p role="alert" className="mt-2 font-bold text-red-700">
-                    {voteError}
-                  </p>
-                )}
-                <div className="mt-4 grid gap-6 sm:grid-cols-2">
-                  {ideas.map((idea) => (
-                    <IdeaCard key={idea.id} idea={idea} onVote={voteIdea} />
+                  {projects.map((pr) => (
+                    <ProjectCard key={pr.slug} p={pr} />
                   ))}
                 </div>
               </section>
@@ -123,14 +82,11 @@ export default function PublicProfile() {
             {trackers.length > 0 && (
               <section className="mt-10">
                 <h2 className="font-display text-xl font-bold text-teal">
-                  Goals in progress
+                  Goals &amp; trackers
                 </h2>
-                <div className="mt-4 space-y-4">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   {trackers.map((t) => (
-                    <article
-                      key={t.id}
-                      className="ii-card bg-white p-5"
-                    >
+                    <article key={t.id} className="ii-card bg-white p-4">
                       <h3 className="font-display font-bold">{t.title}</h3>
                       <div className="mt-2">
                         <ProgressBar done={t.done} total={t.total} />

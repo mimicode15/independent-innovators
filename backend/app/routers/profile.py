@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -10,8 +11,15 @@ from app.core.storage import MAX_BYTES, delete_image, save_image
 from app.models.profile import Profile
 from app.models.user import User
 from app.routers.auth import current_user
+from app.services.badges import (
+    ALWAYS_AVAILABLE_STICKERS,
+    PRESET_STICKER_IDS,
+    compute_badges,
+    earned_badge_ids,
+)
 from app.services.moderation import changed_only, moderate
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["profile"])
 
 ACCENTS = {"coral", "teal", "sunny", "mint", "berry", "ink"}
@@ -41,6 +49,30 @@ class LinkIn(BaseModel):
         return v
 
 
+class StickerIn(BaseModel):
+    id: str = Field(max_length=40)
+    x: float
+    y: float
+    rot: float = 0.0
+
+    @field_validator("id")
+    @classmethod
+    def known_sticker(cls, v: str) -> str:
+        if v not in PRESET_STICKER_IDS:
+            raise ValueError("Unknown sticker")
+        return v
+
+    @field_validator("x", "y")
+    @classmethod
+    def clamp_xy(cls, v: float) -> float:
+        return round(max(0.0, min(100.0, float(v))), 2)
+
+    @field_validator("rot")
+    @classmethod
+    def clamp_rot(cls, v: float) -> float:
+        return round(max(-45.0, min(45.0, float(v))), 1)
+
+
 class ProfileIn(BaseModel):
     display_name: str | None = Field(None, max_length=50)
     bio: str | None = Field(None, max_length=500)
@@ -49,6 +81,7 @@ class ProfileIn(BaseModel):
     links: list[LinkIn] | None = Field(None, max_length=10)
     accomplishments: list[Short] | None = Field(None, max_length=20)
     certs: list[Short] | None = Field(None, max_length=20)
+    stickers: list[StickerIn] | None = Field(None, max_length=8)
     onboarded: bool | None = None
 
     @field_validator("accent")
@@ -76,6 +109,7 @@ def get_or_create(db: Session, user: User) -> Profile:
             links=[],
             accomplishments=[],
             certs=[],
+            stickers=[],
         )
         db.add(p)
         db.commit()
@@ -95,6 +129,7 @@ def profile_out(p: Profile, username: str) -> dict:
         "links": p.links or [],
         "accomplishments": p.accomplishments or [],
         "certs": p.certs or [],
+        "stickers": p.stickers or [],
         "onboarded": p.onboarded,
     }
 
@@ -104,12 +139,24 @@ def my_profile(user: User = Depends(current_user), db: Session = Depends(get_db)
     return profile_out(get_or_create(db, user), user.username)
 
 
+@router.get("/profile/me/badges")
+def my_badges(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return {"username": user.username, "badges": compute_badges(db, user.id)}
+
+
 @router.put("/profile/me")
 def update_profile(
     data: ProfileIn, user: User = Depends(current_user), db: Session = Depends(get_db)
 ):
     p = get_or_create(db, user)
     changes = data.model_dump(exclude_unset=True)
+    if changes.get("stickers") is not None:
+        allowed = ALWAYS_AVAILABLE_STICKERS | earned_badge_ids(db, user.id)
+        for st in changes["stickers"]:
+            if st["id"] not in allowed:
+                raise HTTPException(
+                    400, f"Earn the {st['id']} badge before placing that sticker."
+                )
     new_text = {
         "display name": changes.get("display_name"),
         "bio": changes.get("bio"),
@@ -145,12 +192,31 @@ async def upload_image(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    data = await file.read(MAX_BYTES + 1)
+    try:
+        data = await file.read(MAX_BYTES + 1)
+    except Exception:
+        logger.exception("Failed reading uploaded %s file for user %s", kind, user.id)
+        raise HTTPException(400, "Could not read the uploaded file. Please try again.")
+
     url = save_image(data)
-    p = get_or_create(db, user)
-    old_url = getattr(p, f"{kind}_url")
-    setattr(p, f"{kind}_url", url)
-    db.commit()
+    if len(url) > 300:
+        logger.error("Generated image URL exceeds 300 chars (len=%d)", len(url))
+        raise HTTPException(502, "Image storage URL is too long to save.")
+
+    try:
+        p = get_or_create(db, user)
+        old_url = getattr(p, f"{kind}_url")
+        setattr(p, f"{kind}_url", url)
+        db.commit()
+    except HTTPException:
+        raise
+    except Exception:
+        db.rollback()
+        logger.exception("Database error saving %s image for user %s", kind, user.id)
+        raise HTTPException(
+            502, "Image uploaded, but saving it to your profile failed. Please try again."
+        )
+
     if old_url and old_url != url:
         delete_image(old_url)
     return profile_out(p, user.username)
@@ -162,3 +228,11 @@ def public_profile(username: str, db: Session = Depends(get_db)):
     if not user or user.status != "active":
         raise HTTPException(404, "No one here by that name")
     return profile_out(get_or_create(db, user), user.username)
+
+
+@router.get("/profiles/{username}/badges")
+def public_badges(username: str, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.username == username))
+    if not user or user.status != "active":
+        raise HTTPException(404, "No one here by that name")
+    return {"username": user.username, "badges": compute_badges(db, user.id)}

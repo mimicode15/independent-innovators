@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useClerk } from "@clerk/react";
+import { motion, useReducedMotion } from "motion/react";
 import { api } from "../lib/api";
 import SiteNav from "../components/SiteNav";
 import ProjectCard from "../components/ProjectCard";
+import ProfileView from "../components/ProfileView";
+import { BadgeGrid } from "../components/badges";
 
 const PROMPTS = [
   "Ready to ship something cool today?",
@@ -22,17 +25,9 @@ const CONFETTI = [
 ];
 
 function TypedSubtitle() {
+  const reduced = useReducedMotion();
   const [idx, setIdx] = useState(0);
   const [chars, setChars] = useState(PROMPTS[0].length);
-  const [reduced, setReduced] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(mq.matches);
-    const fn = (e) => setReduced(e.matches);
-    mq.addEventListener("change", fn);
-    return () => mq.removeEventListener("change", fn);
-  }, []);
 
   useEffect(() => {
     if (reduced) return;
@@ -63,10 +58,14 @@ function TypedSubtitle() {
 }
 
 export default function Dashboard() {
+  const reduced = useReducedMotion();
   const [profile, setProfile] = useState(null);
   const [projects, setProjects] = useState([]);
+  const [badges, setBadges] = useState([]);
   const [isAdmin, setIsAdmin] = useState(false);
-  const [burst, setBurst] = useState(false);
+  const [burstKey, setBurstKey] = useState(0);
+  const [showPreview, setShowPreview] = useState(false);
+  const seenDoneRef = useRef(null);
   const navigate = useNavigate();
   const { signOut } = useClerk();
 
@@ -80,6 +79,9 @@ export default function Dashboard() {
           .catch(() => {});
         api("/projects/mine")
           .then(setProjects)
+          .catch(() => {});
+        api("/profile/me/badges")
+          .then((b) => setBadges(b.badges || []))
           .catch(() => {});
       })
       .catch(() => navigate("/login"));
@@ -101,34 +103,54 @@ export default function Dashboard() {
     : [];
   const done = checklist.filter(([, ok]) => ok).length;
 
+  // Fire geometric ink-confetti burst once per task per session when a task flips to done
   useEffect(() => {
-    if (done === 6 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setBurst(true);
-      const t = setTimeout(() => setBurst(false), 450);
-      return () => clearTimeout(t);
+    if (!profile || reduced) return;
+    const currentDone = new Set(
+      checklist.filter(([, ok]) => ok).map(([label]) => label),
+    );
+    if (seenDoneRef.current === null) {
+      seenDoneRef.current = currentDone;
+      if (currentDone.size === 6 && !sessionStorage.getItem("ii_all_done_burst")) {
+        sessionStorage.setItem("ii_all_done_burst", "1");
+        setBurstKey((k) => k + 1);
+      }
+      return;
     }
-  }, [done]);
+    let newlyDone = false;
+    for (const label of currentDone) {
+      const sKey = `ii_task_burst_${label}`;
+      if (!seenDoneRef.current.has(label) && !sessionStorage.getItem(sKey)) {
+        sessionStorage.setItem(sKey, "1");
+        newlyDone = true;
+      }
+    }
+    seenDoneRef.current = currentDone;
+    if (newlyDone) {
+      setBurstKey((k) => k + 1);
+    }
+  }, [done, profile, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const logout = () => signOut({ redirectUrl: "/" });
 
   if (!profile) return null;
 
   const navItems = [
-    { to: `/u/${profile.username}`, icon: "🪪", label: "My page", primary: true },
-    { to: "/dashboard/profile", icon: "✏️", label: "Edit" },
-    { to: "/dashboard/blog", icon: "📝", label: "Blog" },
-    { to: "/dashboard/trackers", icon: "🎯", label: "Trackers" },
-    { to: "/projects", icon: "📁", label: "Projects" },
-    { to: "/ideas", icon: "🌱", label: "Idea Garden" },
-    { to: "/clubs", icon: "🎟️", label: "Clubs" },
-    { to: "/dashboard/account", icon: "⚙️", label: "My account" },
-    ...(isAdmin ? [{ to: "/admin", icon: "🛡", label: "Admin" }] : []),
+    { to: `/u/${profile.username}`, label: "My page", primary: true },
+    { to: "/dashboard/profile", label: "Edit page" },
+    { to: "/dashboard/blog", label: "Blog" },
+    { to: "/dashboard/trackers", label: "Trackers" },
+    { to: "/projects", label: "Projects" },
+    { to: "/ideas", label: "Idea Garden" },
+    { to: "/clubs", label: "Clubs" },
+    { to: "/dashboard/account", label: "My account" },
+    ...(isAdmin ? [{ to: "/admin", label: "Admin" }] : []),
   ];
 
   return (
     <div>
       <SiteNav />
-      <main className="mx-auto max-w-5xl px-6 pb-16 pt-4">
+      <main className="mx-auto max-w-5xl px-4 pb-16 pt-4 sm:px-6">
         <div className="text-center">
           <h1 className="font-display text-3xl font-bold text-teal sm:text-4xl">
             Hi, {profile.display_name}!
@@ -136,7 +158,7 @@ export default function Dashboard() {
           <TypedSubtitle />
         </div>
 
-        {/* Single tactile control bar */}
+        {/* Single tactile control bar — wraps cleanly on mobile */}
         <nav
           aria-label="Workspace navigation"
           className="mt-7 rounded-2xl border-2 border-ink bg-white p-3 shadow-[5px_5px_0_#117a7a]"
@@ -146,38 +168,51 @@ export default function Dashboard() {
               <Link
                 key={item.to}
                 to={item.to}
-                className={`ii-btn inline-flex items-center gap-1.5 rounded-full border-2 border-ink px-4 py-2 shadow-[3px_3px_0_#1f2d2d] ${item.primary ? "bg-coral" : "bg-cream hover:bg-mint"}`}
+                className={`ii-btn inline-flex min-h-[44px] items-center rounded-full border-2 border-ink px-4 py-2 shadow-[3px_3px_0_#1f2d2d] ${
+                  item.primary ? "bg-coral" : "bg-cream hover:bg-mint"
+                }`}
               >
-                <span aria-hidden="true">{item.icon}</span>
-                <span>{item.label}</span>
+                {item.label}
               </Link>
             ))}
             <button
               type="button"
               onClick={logout}
-              className="ii-btn inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-white px-4 py-2 shadow-[3px_3px_0_#1f2d2d]"
+              className="ii-btn inline-flex min-h-[44px] items-center rounded-full border-2 border-ink bg-white px-4 py-2 shadow-[3px_3px_0_#1f2d2d]"
             >
-              <span aria-hidden="true">🚪</span>
-              <span>Log out</span>
+              Log out
             </button>
           </div>
         </nav>
 
-        {/* Finish your setup — 6-segment progress bar */}
-        <section className="relative mt-10 rounded-2xl border-2 border-ink bg-white p-6 shadow-[6px_6px_0_#117a7a]">
+        {/* Finish your setup — 6-segment spring progress bar */}
+        <section className="relative mt-10 rounded-2xl border-2 border-ink bg-white p-5 shadow-[6px_6px_0_#117a7a] sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-lg font-bold">
               Finish your setup ({done} of {checklist.length})
             </h2>
-            {done === checklist.length && (
-              <span className="rounded-full border-2 border-ink bg-sun px-3 py-0.5 font-display text-xs font-bold">
-                Desk ready!
-              </span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {done === checklist.length && (
+                <span className="rounded-full border-2 border-ink bg-sun px-3 py-0.5 font-display text-xs font-bold">
+                  Desk ready!
+                </span>
+              )}
+              <button
+                type="button"
+                aria-pressed={showPreview}
+                onClick={() => setShowPreview((v) => !v)}
+                className={`ii-btn inline-flex min-h-[44px] items-center rounded-full border-2 border-ink px-4 py-1.5 font-display text-xs font-bold shadow-[3px_3px_0_#1f2d2d] ${
+                  showPreview ? "bg-sun" : "bg-cream"
+                }`}
+              >
+                {showPreview ? "Hide public preview" : "Preview my directory card"}
+              </button>
+            </div>
           </div>
 
-          {burst && (
+          {burstKey > 0 && !reduced && (
             <div
+              key={burstKey}
               aria-hidden="true"
               className="pointer-events-none absolute right-10 top-6"
             >
@@ -191,7 +226,7 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* 6-part segmented bar */}
+          {/* 6-part segmented spring bar */}
           <div
             role="progressbar"
             aria-valuenow={done}
@@ -203,8 +238,20 @@ export default function Dashboard() {
             {checklist.map(([label, ok], i) => (
               <div
                 key={label}
-                className={`h-3.5 rounded-full border-2 border-ink transition-colors duration-300 ${ok ? (i % 2 === 0 ? "bg-teal" : "bg-sun") : "bg-cream"}`}
-              />
+                className="h-3.5 overflow-hidden rounded-full border-2 border-ink bg-cream"
+              >
+                <motion.div
+                  initial={false}
+                  animate={{ scaleX: ok ? 1 : 0 }}
+                  transition={
+                    reduced
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 320, damping: 24 }
+                  }
+                  style={{ transformOrigin: "left" }}
+                  className={`h-full w-full ${i % 2 === 0 ? "bg-teal" : "bg-sun"}`}
+                />
+              </div>
             ))}
           </div>
 
@@ -212,16 +259,30 @@ export default function Dashboard() {
             {checklist.map(([label, ok, href]) => (
               <li
                 key={label}
-                className="flex items-center justify-between gap-2 rounded-xl border-2 border-ink/20 bg-cream/60 px-3.5 py-2 text-sm"
+                className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl border-2 border-ink/20 bg-cream/60 px-3.5 py-2 text-sm"
               >
-                <span className={ok ? "font-bold text-teal line-through" : ""}>
-                  {ok ? "✓ " : "○ "}
-                  {label}
+                <span className="relative inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className={ok ? "font-bold text-teal" : ""}>
+                    {ok ? "✓" : "○"}
+                  </span>
+                  <span className={`relative ${ok ? "font-bold text-teal" : ""}`}>
+                    {label}
+                    {ok && (
+                      <motion.span
+                        aria-hidden="true"
+                        initial={reduced ? { scaleX: 1 } : { scaleX: 0 }}
+                        animate={{ scaleX: 1 }}
+                        transition={{ duration: 0.28, ease: "easeOut" }}
+                        style={{ transformOrigin: "left" }}
+                        className="absolute left-0 right-0 top-1/2 h-0.5 bg-teal"
+                      />
+                    )}
+                  </span>
                 </span>
                 {!ok && (
                   <Link
                     to={href}
-                    className="font-display text-xs font-bold text-teal underline"
+                    className="inline-flex min-h-[36px] items-center font-display text-xs font-bold text-teal underline"
                   >
                     Do it &rarr;
                   </Link>
@@ -229,6 +290,42 @@ export default function Dashboard() {
               </li>
             ))}
           </ul>
+
+          {/* Live public directory card / locker preview */}
+          {showPreview && (
+            <div className="mt-6 border-t-2 border-dashed border-ink/25 pt-5">
+              <p className="mb-3 font-display text-xs font-bold uppercase tracking-wide text-teal">
+                How others see you publicly
+              </p>
+              {projects.length > 0 ? (
+                <div className="max-w-md">
+                  <ProjectCard p={projects[0]} />
+                </div>
+              ) : (
+                <div className="max-w-xl">
+                  <ProfileView p={profile} badges={badges} />
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Your badges */}
+        <section className="mt-10 rounded-2xl border-2 border-ink bg-white p-5 shadow-[6px_6px_0_#117a7a] sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-bold text-teal">
+              Your badges
+            </h2>
+            <Link
+              to="/dashboard/profile"
+              className="font-display text-xs font-bold text-teal underline"
+            >
+              Stick earned badges on your banner &rarr;
+            </Link>
+          </div>
+          <div className="mt-5">
+            <BadgeGrid badges={badges} size={108} />
+          </div>
         </section>
 
         {/* My projects */}

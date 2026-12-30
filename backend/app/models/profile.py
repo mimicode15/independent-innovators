@@ -19,4 +19,5 @@ class Profile(Base):
     links: Mapped[list] = mapped_column(JSON, default=list)
     accomplishments: Mapped[list] = mapped_column(JSON, default=list)
     certs: Mapped[list] = mapped_column(JSON, default=list)
+    stickers: Mapped[list] = mapped_column(JSON, default=list)
     onboarded: Mapped[bool] = mapped_column(Boolean, default=False)
