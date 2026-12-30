@@ -6,6 +6,10 @@ import {
   SITE_NAME,
 } from "../lib/site";
 
+const hasGoverningLaw =
+  Boolean(GOVERNING_LAW_PLACEHOLDER) &&
+  !GOVERNING_LAW_PLACEHOLDER.trim().startsWith("[");
+
 export function Terms() {
   return (
     <div>
@@ -15,7 +19,7 @@ export function Terms() {
           <h1 className="font-display text-3xl font-bold text-teal">
             Terms of Service
           </h1>
-          <p className="mt-2 text-sm opacity-75">Last updated: December 29, 2026</p>
+          <p className="mt-2 text-sm opacity-75">Last updated: December 30, 2026</p>
 
           <p className="mt-4">
             Welcome to {SITE_NAME}. By creating an account or using this site,
@@ -128,14 +132,19 @@ export function Terms() {
           </p>
 
           <h2 className="mt-8 font-display text-xl font-bold">
-            7. Governing law and changes to these terms
+            7. {hasGoverningLaw ? "Governing law and changes to these terms" : "Changes to these terms"}
           </h2>
           <p className="mt-2">
-            These terms are governed by the laws of {GOVERNING_LAW_PLACEHOLDER},
-            without regard to conflict-of-law rules. We may update these terms
-            as the platform grows; when we make meaningful changes, we will
-            update the &ldquo;Last updated&rdquo; date above and post a notice
-            on the site.
+            {hasGoverningLaw && (
+              <>
+                These terms are governed by the laws of{" "}
+                {GOVERNING_LAW_PLACEHOLDER}, without regard to conflict-of-law
+                rules.{" "}
+              </>
+            )}
+            We may update these terms as the platform grows; when we make
+            meaningful changes, we will update the &ldquo;Last updated&rdquo;
+            date above and post a notice on the site.
           </p>
 
           <h2 className="mt-8 font-display text-xl font-bold">8. Contact</h2>
@@ -164,7 +173,7 @@ export function Privacy() {
           <h1 className="font-display text-3xl font-bold text-teal">
             Privacy Policy
           </h1>
-          <p className="mt-2 text-sm opacity-75">Last updated: December 29, 2026</p>
+          <p className="mt-2 text-sm opacity-75">Last updated: December 30, 2026</p>
 
           <p className="mt-4">
             We believe in collecting only what is needed to run a safe, ad-free
@@ -227,20 +236,24 @@ export function Privacy() {
             </li>
             <li>
               <strong>Supabase Storage:</strong> hosting images you upload.
+              Before storing an image, our server re-encodes it to strip hidden
+              metadata (such as GPS location and camera EXIF data) and downscale
+              oversized files.
             </li>
             <li>
-              <strong>Groq:</strong> automated AI text safety moderation. Text
-              you submit is sent to Groq&apos;s API to check for rule violations
-              before it is published.
+              <strong>Groq:</strong> automated AI text and image safety
+              moderation. Text and uploaded images are sent to Groq&apos;s API
+              to check for rule violations; uploaded images also appear in our
+              admin review queue.
             </li>
           </ul>
 
           <h2 className="mt-8 font-display text-xl font-bold">4. Cookies</h2>
           <p className="mt-2">
             {SITE_NAME} uses <strong>essential cookies only</strong> (set by
-            Clerk to keep you signed in and protect against CSRF/bot abuse). We
-            do not use advertising cookies, cross-site trackers, or third-party
-            analytics scripts.
+            Clerk to keep you signed in and protect against CSRF/bot abuse). All
+            web fonts are self-hosted on our server. We do not use advertising
+            cookies, cross-site trackers, or third-party analytics scripts.
           </p>
 
           <h2 className="mt-8 font-display text-xl font-bold">

@@ -67,11 +67,20 @@ export default function ProjectDetail() {
         {p && (
           <article className="rounded-2xl border-2 border-ink bg-cream p-8 shadow-[6px_6px_0_#117a7a]">
             <div className="flex items-center gap-4">
-              <img
-                src={p.logo_url}
-                alt=""
-                className="h-20 w-20 rounded-2xl border-2 border-ink object-cover"
-              />
+              {p.logo_url ? (
+                <img
+                  src={p.logo_url}
+                  alt=""
+                  className="h-20 w-20 rounded-2xl border-2 border-ink object-cover"
+                />
+              ) : (
+                <div
+                  aria-hidden="true"
+                  className="flex h-20 w-20 items-center justify-center rounded-2xl border-2 border-ink bg-mint font-display text-2xl font-bold text-teal"
+                >
+                  {(p.name || "?").slice(0, 1).toUpperCase()}
+                </div>
+              )}
               <div>
                 <h1 className="font-display text-3xl font-bold">{p.name}</h1>
                 <p>

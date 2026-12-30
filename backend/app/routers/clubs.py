@@ -166,7 +166,7 @@ def create_club(
         description=data.description,
         visibility=data.visibility,
         slug=make_slug(db, data.name),
-        invite_code=secrets.token_urlsafe(9),
+        invite_code=secrets.token_urlsafe(16),
     )
     db.add(club)
     db.flush()
@@ -236,6 +236,7 @@ def delete_club(
     slug: str, user: User = Depends(current_user), db: Session = Depends(get_db)
 ):
     club, _ = get_club(db, slug)
+    visible_membership(db, club, user)
     if club.owner_id != user.id:
         raise HTTPException(403, "This is not your club")
     db.delete(club)
@@ -249,7 +250,9 @@ def join_club(
 ):
     club, _ = get_club(db, slug)
     if club.visibility != "public":
-        raise HTTPException(403, "This club is invite-only. Ask for an invite link.")
+        # Do not leak invite-only club existence to non-members.
+        visible_membership(db, club, user)
+        return {"ok": True}
     if not db.get(ClubMember, (club.id, user.id)):
         db.add(ClubMember(club_id=club.id, user_id=user.id))
         db.commit()
@@ -261,6 +264,7 @@ def leave_club(
     slug: str, user: User = Depends(current_user), db: Session = Depends(get_db)
 ):
     club, _ = get_club(db, slug)
+    visible_membership(db, club, user)
     if club.owner_id == user.id:
         raise HTTPException(400, "Owners cannot leave. Delete the club instead.")
     row = db.get(ClubMember, (club.id, user.id))
@@ -319,7 +323,8 @@ def create_post(
     db: Session = Depends(get_db),
 ):
     club, _ = get_club(db, slug)
-    if not db.get(ClubMember, (club.id, user.id)):
+    member = visible_membership(db, club, user)
+    if not member:
         raise HTTPException(403, "Join this club to post")
     if counts_for(db, [club.id]).get(club.id, 0) < MIN_MEMBERS:
         raise HTTPException(
@@ -362,8 +367,9 @@ def delete_post(
 ):
     post = db.get(ClubPost, post_id)
     club = db.get(Club, post.club_id) if post else None
-    if not post or post.status != "published":
+    if not post or post.status != "published" or not club or club.status != "published":
         raise HTTPException(404, "Post not found")
+    visible_membership(db, club, user)
     if user.id not in (post.author_id, club.owner_id):
         raise HTTPException(403, "You cannot delete this post")
     db.delete(post)

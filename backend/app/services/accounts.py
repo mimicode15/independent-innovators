@@ -8,7 +8,9 @@ from app.models.club import Club, ClubMember
 from app.models.profile import Profile
 from app.models.project import Project
 from app.models.safety import ModerationLog
+from app.models.upload import UploadedImage
 from app.models.user import User
+from app.services.uploads import is_url_in_use
 
 
 def hand_over_clubs(db: Session, user: User) -> None:
@@ -36,10 +38,23 @@ def hand_over_clubs(db: Session, user: User) -> None:
 
 def delete_account(db: Session, user: User) -> None:
     profile = db.get(Profile, user.id)
-    images = [profile.banner_url, profile.logo_url] if profile else []
-    images += db.scalars(
+    images: set[str] = set()
+    if profile:
+        if profile.banner_url:
+            images.add(profile.banner_url)
+        if profile.logo_url:
+            images.add(profile.logo_url)
+    for url in db.scalars(
         select(Project.logo_url).where(Project.owner_id == user.id)
-    ).all()
+    ).all():
+        if url:
+            images.add(url)
+    for url in db.scalars(
+        select(UploadedImage.url).where(UploadedImage.owner_id == user.id)
+    ).all():
+        if url:
+            images.add(url)
+
     hand_over_clubs(db, user)
     db.execute(
         update(ModerationLog)
@@ -50,9 +65,5 @@ def delete_account(db: Session, user: User) -> None:
     db.delete(user)  # the database cascades to everything else they own
     db.commit()
     for url in images:
-        # Skip a file that someone else's page also points to.
-        in_use = url and db.scalar(
-            select(Project.id).where(Project.logo_url == url).limit(1)
-        )
-        if url and not in_use:
+        if not is_url_in_use(db, url):
             delete_image(url)

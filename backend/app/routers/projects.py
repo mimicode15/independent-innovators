@@ -1,3 +1,4 @@
+import logging
 import re
 from urllib.parse import urlparse
 
@@ -8,13 +9,15 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.security import clerk_id_from
-from app.core.storage import MAX_BYTES, delete_image, is_uploaded_url, save_image
+from app.core.storage import MAX_BYTES, is_uploaded_url
 from app.models.project import Project, ProjectInterest
 from app.models.user import User
 from app.routers.auth import current_user, find_member
 from app.routers.profile import CATEGORIES, LinkIn
 from app.services.moderation import changed_only, moderate
+from app.services.uploads import cleanup_if_unused, ensure_owned_image, save_user_image
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["projects"])
 
 LOOKING_FOR = {
@@ -34,11 +37,7 @@ def link_addresses(website, instagram, signup, others: list[str]) -> list[str]:
 
 
 def cleanup_unused_logo(db: Session, url: str | None) -> None:
-    if not url:
-        return
-    in_use = db.scalar(select(Project.id).where(Project.logo_url == url).limit(1))
-    if not in_use:
-        delete_image(url)
+    cleanup_if_unused(db, url)
 
 
 class ProjectIn(BaseModel):
@@ -160,9 +159,18 @@ def card_out(p: Project, owner: str, count: int) -> dict:
 
 
 @router.post("/uploads")
-async def upload(file: UploadFile, user: User = Depends(current_user)):
-    data = await file.read(MAX_BYTES + 1)
-    return {"url": save_image(data)}
+def upload(
+    file: UploadFile,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        data = file.file.read(MAX_BYTES + 1)
+    except Exception:
+        logger.exception("Failed reading uploaded project image for user %s", user.id)
+        raise HTTPException(400, "Could not read the uploaded file. Please try again.")
+    row = save_user_image(db, user, data, "project_logo")
+    return {"url": row.url}
 
 
 @router.get("/projects")
@@ -248,6 +256,7 @@ def create_project(
         raise HTTPException(
             400, f"You can list up to {MAX_PROJECTS_PER_USER} projects for now"
         )
+    ensure_owned_image(db, user, data.logo_url)
     moderate(
         db,
         user,
@@ -301,6 +310,8 @@ def update_project(
     p, _ = get_project(db, slug)
     if p.owner_id != user.id:
         raise HTTPException(403, "This is not your project")
+    if data.logo_url != p.logo_url:
+        ensure_owned_image(db, user, data.logo_url)
     moderate(
         db,
         user,

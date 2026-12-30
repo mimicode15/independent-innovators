@@ -899,7 +899,7 @@ export default function Landing() {
 
         {/* Interactive Maker Badges Showcase */}
         <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-          <div className="rounded-2xl border-2 border-ink bg-white p-6 shadow-[6px_6px_0_#117a7a] sm:p-8">
+          <div className="rounded-2xl border-2 border-ink bg-white p-4 shadow-[6px_6px_0_#117a7a] sm:p-8">
             <div className="text-center">
               <span className="inline-block rounded-md border-2 border-ink bg-mint px-3 py-0.5 font-display text-xs font-bold">
                 Maker Badges
@@ -908,16 +908,17 @@ export default function Landing() {
                 Earn real badges as you ship
               </h2>
               <p className="mt-1.5 text-sm text-ink/80 sm:text-base">
-                Every badge is earned from real builds, upvotes, and clubs — then
-                peeled into stickers for your Maker Locker banner.
+                Public badges are earned from real builds, upvotes, and public
+                clubs — and peel into banner stickers. Your Build Streak and
+                Club Unlocked badges stay private on your dashboard.
               </p>
             </div>
-            <div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-              <ShipItBadge earned={true} size={112} />
-              <IdeaGardenBadge earned={true} size={112} />
-              <CrewFoundBadge earned={true} size={112} />
-              <BuildStreakBadge earned={true} days={7} size={112} />
-              <ClubUnlockedBadge earned={true} size={112} />
+            <div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5">
+              <ShipItBadge earned={true} size={136} />
+              <IdeaGardenBadge earned={true} size={136} />
+              <CrewFoundBadge earned={true} size={136} />
+              <BuildStreakBadge earned={true} days={7} size={136} />
+              <ClubUnlockedBadge earned={true} size={136} />
             </div>
           </div>
         </section>

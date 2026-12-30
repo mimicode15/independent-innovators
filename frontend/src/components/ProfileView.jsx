@@ -42,6 +42,7 @@ function AccomplishmentPill({ text, index }) {
 }
 
 export default function ProfileView({
+  publicBadgesOnly = true,
   p,
   badges = null,
   editableStickers = false,
@@ -227,10 +228,10 @@ export default function ProfileView({
           </Section>
         )}
 
-        {badges && (
+        {badges && (!publicBadgesOnly || badges.length > 0) && (
           <Section title="Maker badges">
             <div className="mt-3">
-              <BadgeGrid badges={badges} size={96} />
+              <BadgeGrid badges={badges} size={116} publicOnly={publicBadgesOnly} />
             </div>
           </Section>
         )}

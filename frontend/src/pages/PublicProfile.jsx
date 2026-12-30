@@ -26,7 +26,7 @@ export default function PublicProfile() {
         api(`/profiles/${encodeURIComponent(username)}/badges`)
           .then((b) => setBadges(b.badges || []))
           .catch(() => {});
-        api(`/projects?owner=${encodeURIComponent(username)}`)
+        api(`/profiles/${encodeURIComponent(username)}/projects`)
           .then(setProjects)
           .catch(() => {});
         api(`/profiles/${encodeURIComponent(username)}/blog`)
@@ -64,7 +64,7 @@ export default function PublicProfile() {
 
         {p && (
           <>
-            <ProfileView p={p} badges={badges} />
+            <ProfileView p={p} badges={badges} publicBadgesOnly />
 
             {projects.length > 0 && (
               <section className="mt-10">

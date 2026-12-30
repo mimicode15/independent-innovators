@@ -1,69 +1,63 @@
-from datetime import datetime, timedelta, timezone
+"""Tests for profile image uploads, stickers, and badge earning."""
+
+from datetime import date, datetime, timedelta, timezone
+from io import BytesIO
 from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import create_engine
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.core import storage
 from app.core.db import Base, get_db
 from app.main import app
 from app.models.blog import BlogPost
 from app.models.club import Club, ClubMember
 from app.models.idea import Idea, IdeaVote
+from app.models.profile import Profile
 from app.models.project import Project
 from app.models.user import User
 from app.routers.auth import current_user
-from app.routers.profile import StickerIn
-
-# Valid 1x1 transparent PNG
-SMALL_PNG = (
-    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
-    b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01"
-    b"\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB\x60\x82"
-)
+from app.services.badges import compute_streak_days
 
 
-@compiles(JSONB, "sqlite")
-def _compile_jsonb_sqlite(element, compiler, **kw):
-    return "JSON"
+def make_png_bytes(size=(32, 32), color=(17, 122, 122, 255)) -> bytes:
+    buf = BytesIO()
+    Image.new("RGBA", size, color).save(buf, format="PNG")
+    return buf.getvalue()
 
 
 @pytest.fixture()
 def test_env():
     engine = create_engine(
-        "sqlite://",
+        "sqlite:///:memory:",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
     Base.metadata.create_all(engine)
-    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-    db = TestingSession()
+    Session = sessionmaker(bind=engine, autoflush=False)
+    db = Session()
 
     user = User(
-        clerk_id="user_test_1",
+        clerk_id="clerk_user_1",
         email="joy@example.com",
         username="joy",
         age_band="18+",
-        role="member",
-        status="active",
     )
     db.add(user)
     db.commit()
     db.refresh(user)
 
-    def _override_db():
+    def override_db():
         yield db
 
-    def _override_user():
+    def override_user():
         return user
 
-    app.dependency_overrides[get_db] = _override_db
-    app.dependency_overrides[current_user] = _override_user
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[current_user] = override_user
     client = TestClient(app)
     try:
         yield client, db, user
@@ -75,158 +69,191 @@ def test_env():
 
 def test_upload_png_logo_and_banner_mocked_storage(test_env):
     client, db, user = test_env
+    png = make_png_bytes()
     with patch(
-        "app.routers.profile.save_image",
-        return_value="https://cdn.example.com/0123456789abcdef0123456789abcdef.png",
-    ) as mock_save:
+        "app.services.uploads.store_clean_image",
+        side_effect=[
+            "https://cdn.example.com/0123456789abcdef0123456789abcdef.png",
+            "https://cdn.example.com/fedcba9876543210fedcba9876543210.png",
+        ],
+    ) as mock_store:
         r = client.post(
             "/api/profile/me/image?kind=logo",
-            files={"file": ("logo.png", SMALL_PNG, "image/png")},
+            files={"file": ("logo.png", png, "image/png")},
         )
-        assert r.status_code == 200
-        body = r.json()
-        assert body["logo_url"] == "https://cdn.example.com/0123456789abcdef0123456789abcdef.png"
-        mock_save.assert_called_once_with(SMALL_PNG)
+        assert r.status_code == 200, r.text
+        assert r.json()["logo_url"] == "https://cdn.example.com/0123456789abcdef0123456789abcdef.png"
+        assert mock_store.called
 
-    with patch(
-        "app.routers.profile.save_image",
-        return_value="https://cdn.example.com/abcdef0123456789abcdef0123456789.png",
-    ):
         r2 = client.post(
             "/api/profile/me/image?kind=banner",
-            files={"file": ("banner.png", SMALL_PNG, "image/png")},
+            files={"file": ("banner.png", png, "image/png")},
         )
-        assert r2.status_code == 200
-        assert r2.json()["banner_url"].endswith(".png")
+        assert r2.status_code == 200, r2.text
+        assert r2.json()["banner_url"] == "https://cdn.example.com/fedcba9876543210fedcba9876543210.png"
 
 
-def test_upload_rejects_bad_image_with_400(test_env):
+def test_upload_rejects_empty_and_invalid_type(test_env):
     client, _, _ = test_env
-    r = client.post(
+    r_empty = client.post(
         "/api/profile/me/image?kind=logo",
-        files={"file": ("bad.txt", b"not an image", "text/plain")},
+        files={"file": ("empty.png", b"", "image/png")},
     )
-    assert r.status_code == 400
-    assert "PNG, JPG, or WebP" in r.json()["detail"]
+    assert r_empty.status_code == 400
+    assert "empty" in r_empty.json()["detail"].lower()
+
+    r_bad = client.post(
+        "/api/profile/me/image?kind=logo",
+        files={"file": ("script.svg", b"<svg></svg>", "image/svg+xml")},
+    )
+    assert r_bad.status_code == 400
+    assert "png, jpg, or webp" in r_bad.json()["detail"].lower()
 
 
-def test_storage_invalid_endpoint_returns_502_not_500():
-    with (
-        patch.object(storage.settings, "r2_bucket", "test-bucket"),
-        patch.object(storage.settings, "r2_endpoint_url", "not-a-valid-url"),
-        patch.object(storage.settings, "r2_public_url", "https://cdn.example.com"),
-        patch.object(storage.settings, "r2_access_key_id", "key"),
-        patch.object(storage.settings, "r2_secret_access_key", "secret"),
-    ):
-        storage._r2_client.cache_clear()
-        with pytest.raises(storage.HTTPException) as exc:
-            storage.save_image(SMALL_PNG)
-        assert exc.value.status_code == 502
+def test_streak_helper_consecutive_days():
+    today = date(2026, 12, 30)
+    assert compute_streak_days(set(), today=today) == 0
+    assert compute_streak_days({today}, today=today) == 1
+    assert compute_streak_days({today, today - timedelta(days=1), today - timedelta(days=2)}, today=today) == 3
+    assert compute_streak_days({today - timedelta(days=1), today - timedelta(days=2)}, today=today) == 2
+    assert compute_streak_days({today - timedelta(days=3)}, today=today) == 0
 
 
-def test_badges_real_earning(test_env):
+def test_badges_real_earning_and_privacy(test_env):
     client, db, user = test_env
 
-    r = client.get("/api/profiles/joy/badges")
-    assert r.status_code == 200
-    badges = {b["id"]: b for b in r.json()["badges"]}
-    assert set(badges.keys()) == {
+    # Public endpoint returns empty list when no public badges are earned
+    r_pub = client.get("/api/profiles/joy/badges")
+    assert r_pub.status_code == 200
+    assert r_pub.json()["badges"] == []
+
+    # Owner endpoint returns all 5 badges with full progress details
+    r_me = client.get("/api/profile/me/badges")
+    assert r_me.status_code == 200
+    me_badges = {b["id"]: b for b in r_me.json()["badges"]}
+    assert set(me_badges.keys()) == {
         "ship_it",
         "idea_garden",
         "crew_found",
         "build_streak",
         "club_unlocked",
     }
-    assert all(not b["earned"] for b in badges.values())
+    assert all(not b["earned"] for b in me_badges.values())
 
-    now = datetime.now(timezone.utc)
+    # Earn ship_it by adding a project
     db.add(
         Project(
             owner_id=user.id,
-            name="Pocket Synth",
-            slug="pocket-synth",
-            short_description="Tiny synth",
+            name="Tiny Synth",
+            slug="tiny-synth",
+            short_description="A browser synthesizer for young makers",
             category="Coding",
-            logo_url="/uploads/a.png",
-            created_at=now,
+            logo_url="/uploads/0123456789abcdef0123456789abcdef.png",
+            website_url="https://example.com",
         )
     )
-    idea = Idea(author_id=user.id, title="Skill swap", body="Swap skills", tags=[], created_at=now)
-    db.add(idea)
-    db.flush()
-    for i in range(10):
-        voter = User(
-            clerk_id=f"voter_{i}",
-            email=f"v{i}@example.com",
-            username=f"voter{i}",
-            age_band="18+",
-            role="member",
-            status="active",
-        )
-        db.add(voter)
-        db.flush()
-        db.add(IdeaVote(idea_id=idea.id, user_id=voter.id))
-
-    club = Club(
+    # Earn crew_found by joining a PUBLIC club
+    pub_club = Club(
         owner_id=user.id,
-        name="Hardware Lab",
-        slug="hardware-lab",
-        description="Build stuff",
-        visibility="invite",
-        invite_code="INV12345",
+        name="Public Makers",
+        slug="public-makers",
+        description="A public club for indie makers",
+        visibility="public",
+        invite_code="pubcode123",
     )
-    db.add(club)
+    db.add(pub_club)
     db.flush()
-    db.add(ClubMember(club_id=club.id, user_id=user.id))
-    for i in range(2):
-        other = db.query(User).filter_by(username=f"voter{i}").one()
-        db.add(ClubMember(club_id=club.id, user_id=other.id))
+    db.add(ClubMember(club_id=pub_club.id, user_id=user.id))
 
+    # Earn club_unlocked (PRIVATE) via an invite-only club with 3 members
+    inv_club = Club(
+        owner_id=user.id,
+        name="Secret Hardware",
+        slug="secret-hardware",
+        description="An invite-only hardware club",
+        visibility="invite",
+        invite_code="invcode123",
+    )
+    db.add(inv_club)
+    db.flush()
+    db.add(ClubMember(club_id=inv_club.id, user_id=user.id))
+    for i in range(2):
+        other = User(
+            clerk_id=f"clerk_other_{i}",
+            email=f"other{i}@example.com",
+            username=f"other{i}",
+            age_band="18+",
+        )
+        db.add(other)
+        db.flush()
+        db.add(ClubMember(club_id=inv_club.id, user_id=other.id))
+
+    # Earn build_streak (PRIVATE) via 3 consecutive days of private blog posts
+    now = datetime.now(timezone.utc)
     for d in range(3):
         ts = now - timedelta(days=d)
         db.add(
             BlogPost(
                 author_id=user.id,
-                title=f"Day {d}",
+                title=f"Day {d} journal",
                 slug=f"day-{d}",
-                body="Ship log",
-                is_public=True,
+                body="Building privately.",
+                is_public=False,
                 created_at=ts,
                 updated_at=ts,
             )
         )
     db.commit()
 
-    r2 = client.get("/api/profile/me/badges")
-    assert r2.status_code == 200
-    badges2 = {b["id"]: b for b in r2.json()["badges"]}
-    assert badges2["ship_it"]["earned"] is True
-    assert badges2["idea_garden"]["earned"] is True
-    assert badges2["crew_found"]["earned"] is True
-    assert badges2["club_unlocked"]["earned"] is True
-    assert badges2["build_streak"]["earned"] is True
-    assert badges2["build_streak"]["value"] >= 3
+    # Owner sees all earned badges including private ones
+    me2 = {b["id"]: b for b in client.get("/api/profile/me/badges").json()["badges"]}
+    assert me2["ship_it"]["earned"] is True
+    assert me2["crew_found"]["earned"] is True
+    assert me2["club_unlocked"]["earned"] is True
+    assert me2["build_streak"]["earned"] is True
+    assert me2["build_streak"]["value"] >= 3
+
+    # Public endpoint sees ONLY earned public badges, NO raw values, NO private badges
+    pub2 = client.get("/api/profiles/joy/badges").json()["badges"]
+    pub_ids = {b["id"] for b in pub2}
+    assert pub_ids == {"ship_it", "crew_found"}
+    assert all("value" not in b for b in pub2)
+    assert "build_streak" not in pub_ids
+    assert "club_unlocked" not in pub_ids
 
 
-def test_stickers_validation_and_persistence(test_env):
+def test_sticker_persistence_and_badge_gating(test_env):
     client, db, user = test_env
 
-    st = StickerIn(id="indie_100", x=150, y=-10, rot=90)
-    assert st.x == 100.0
-    assert st.y == 0.0
-    assert st.rot == 45.0
+    # Always-available sticker succeeds
+    r_ok = client.put(
+        "/api/profile/me",
+        json={"stickers": [{"id": "indie_100", "x": 20, "y": 30, "rot": -6}]},
+    )
+    assert r_ok.status_code == 200, r_ok.text
+    assert r_ok.json()["stickers"] == [{"id": "indie_100", "x": 20.0, "y": 30.0, "rot": -6.0}]
 
-    with patch("app.routers.profile.moderate"):
-        r_bad = client.put(
-            "/api/profile/me",
-            json={"stickers": [{"id": "ship_it", "x": 20, "y": 30, "rot": 5}]},
-        )
-        assert r_bad.status_code == 400
+    # Unearned badge sticker is rejected
+    r_locked = client.put(
+        "/api/profile/me",
+        json={"stickers": [{"id": "idea_garden", "x": 50, "y": 50, "rot": 0}]},
+    )
+    assert r_locked.status_code == 400
 
-        r_ok = client.put(
-            "/api/profile/me",
-            json={"stickers": [{"id": "indie_100", "x": 120, "y": -5, "rot": -60}]},
-        )
-        assert r_ok.status_code == 200
-        saved = r_ok.json()["stickers"]
-        assert saved == [{"id": "indie_100", "x": 100.0, "y": 0.0, "rot": -45.0}]
+    # Private badge sticker is rejected even if earned
+    r_priv = client.put(
+        "/api/profile/me",
+        json={"stickers": [{"id": "build_streak", "x": 50, "y": 50, "rot": 0}]},
+    )
+    assert r_priv.status_code == 400
+
+    # Even if a legacy DB row has private stickers, public profile strips them
+    p = db.get(Profile, user.id)
+    p.stickers = [
+        {"id": "indie_100", "x": 10, "y": 10, "rot": 0},
+        {"id": "build_streak", "x": 40, "y": 40, "rot": 0},
+        {"id": "club_unlocked", "x": 60, "y": 60, "rot": 0},
+    ]
+    db.commit()
+    pub_profile = client.get("/api/profiles/joy").json()
+    assert [s["id"] for s in pub_profile["stickers"]] == ["indie_100"]

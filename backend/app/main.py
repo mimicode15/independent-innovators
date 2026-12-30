@@ -1,3 +1,5 @@
+import logging
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -11,6 +13,7 @@ import app.models.profile  # noqa: F401
 import app.models.project  # noqa: F401
 import app.models.safety  # noqa: F401
 import app.models.tracker  # noqa: F401
+import app.models.upload  # noqa: F401
 import app.models.user  # noqa: F401
 from app.core.config import settings
 from app.core.storage import UPLOAD_DIR
@@ -28,7 +31,39 @@ from app.routers import (
     webhooks,
 )
 
-DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+_SENSITIVE_QUERY_RE = re.compile(
+    r'((?:__clerk_handshake|__clerk_db_jwt|__clerk_ticket|token|code)=)[^&\s"]+',
+    re.IGNORECASE,
+)
+_INVITE_PATH_RE = re.compile(r'(/api/clubs/invite/)[^/?\s"]+')
+
+
+def redact_log_text(text: str) -> str:
+    text = _SENSITIVE_QUERY_RE.sub(r"\1[REDACTED]", text)
+    text = _INVITE_PATH_RE.sub(r"\1[REDACTED]", text)
+    return text
+
+
+class _RedactAccessFilter(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            record.msg = redact_log_text(record.msg)
+        if record.args:
+            if isinstance(record.args, tuple):
+                record.args = tuple(
+                    redact_log_text(a) if isinstance(a, str) else a for a in record.args
+                )
+            elif isinstance(record.args, dict):
+                record.args = {
+                    k: redact_log_text(v) if isinstance(v, str) else v
+                    for k, v in record.args.items()
+                }
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactAccessFilter())
+
+DIST = (Path(__file__).resolve().parents[2] / "frontend" / "dist").resolve()
 
 app = FastAPI(
     title="Independent Innovators",

@@ -2,23 +2,24 @@ import { useId, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
 const BURST_PARTICLES = [
-  { x: -54, y: -38, rot: -120, color: "#ff6b5b", kind: "star" },
-  { x: -24, y: -56, rot: 95, color: "#ffc857", kind: "gear" },
-  { x: 18, y: -58, rot: -80, color: "#117a7a", kind: "star" },
-  { x: 52, y: -40, rot: 135, color: "#bfe6e1", kind: "gear" },
-  { x: 60, y: 2, rot: -110, color: "#ffc857", kind: "star" },
-  { x: 46, y: 44, rot: 120, color: "#ff6b5b", kind: "gear" },
-  { x: 12, y: 56, rot: -90, color: "#117a7a", kind: "star" },
-  { x: -28, y: 52, rot: 105, color: "#bfe6e1", kind: "gear" },
-  { x: -56, y: 24, rot: -135, color: "#ffc857", kind: "star" },
-  { x: -60, y: -10, rot: 80, color: "#ff6b5b", kind: "gear" },
+  { x: -58, y: -42, rot: -120, color: "#ff6b5b", kind: "star" },
+  { x: -26, y: -60, rot: 95, color: "#ffc857", kind: "gear" },
+  { x: 20, y: -62, rot: -80, color: "#117a7a", kind: "star" },
+  { x: 56, y: -44, rot: 135, color: "#bfe6e1", kind: "gear" },
+  { x: 64, y: 2, rot: -110, color: "#ffc857", kind: "star" },
+  { x: 50, y: 48, rot: 120, color: "#ff6b5b", kind: "gear" },
+  { x: 14, y: 60, rot: -90, color: "#117a7a", kind: "star" },
+  { x: -30, y: 56, rot: 105, color: "#bfe6e1", kind: "gear" },
+  { x: -60, y: 26, rot: -135, color: "#ffc857", kind: "star" },
+  { x: -64, y: -12, rot: 80, color: "#ff6b5b", kind: "gear" },
 ];
 
 export default function BadgeShell({
   earned = true,
+  isPrivate = false,
   label,
   how,
-  size = 132,
+  size = 136,
   children,
 }) {
   const reduced = useReducedMotion();
@@ -68,16 +69,23 @@ export default function BadgeShell({
         }`}
         style={{ width: size + 20, height: size + 20 }}
       >
-        <div className="relative overflow-hidden rounded-xl" style={{ width: size, height: size }}>
+        <div
+          className="relative overflow-hidden rounded-xl"
+          style={{ width: `min(${size}px, 100%)`, aspectRatio: '1 / 1' }}
+        >
           {children({ hovered, earned, reduced, uid })}
-          {/* Diagonal glossy sheen sweep on hover */}
+          {/* Diagonal glossy sheen sweep strictly on hover (hidden at rest) */}
           {!reduced && earned && (
             <motion.div
               aria-hidden="true"
-              initial={false}
-              animate={hovered ? { x: ["-130%", "140%"] } : { x: "-130%" }}
-              transition={{ duration: 0.55, ease: "easeOut" }}
-              className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/55 to-transparent"
+              initial={{ x: "-180%", opacity: 0 }}
+              animate={
+                hovered
+                  ? { x: ["-160%", "220%"], opacity: [0, 0.9, 0] }
+                  : { x: "-180%", opacity: 0 }
+              }
+              transition={{ duration: 0.58, ease: "easeOut" }}
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/60 to-transparent"
             />
           )}
         </div>
@@ -129,11 +137,18 @@ export default function BadgeShell({
       <span className="mt-2 font-display text-xs font-bold leading-snug text-ink">
         {label}
       </span>
-      {!earned && (
-        <span className="mt-1 inline-block rounded-full border-2 border-ink bg-white px-2.5 py-0.5 font-display text-[10px] font-bold text-ink/80">
-          Locked
-        </span>
-      )}
+      <div className="mt-1 flex flex-wrap justify-center gap-1">
+        {!earned && (
+          <span className="inline-block rounded-full border-2 border-ink bg-white px-2.5 py-0.5 font-display text-[10px] font-bold text-ink/80">
+            Locked
+          </span>
+        )}
+        {isPrivate && (
+          <span className="inline-block rounded-full border border-ink/60 bg-mint/60 px-2 py-0.5 font-display text-[10px] font-bold text-teal">
+            Private
+          </span>
+        )}
+      </div>
       {!earned && showTip && how && (
         <div
           role="tooltip"

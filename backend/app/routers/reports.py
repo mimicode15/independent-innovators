@@ -10,7 +10,7 @@ from app.core.db import get_db
 from app.models.safety import Report
 from app.models.user import User
 from app.routers.auth import current_user
-from app.services.content import owner_of
+from app.services.content import reportable_owner
 
 router = APIRouter(prefix="/api", tags=["reports"])
 
@@ -35,7 +35,7 @@ class ReportIn(BaseModel):
 def create_report(
     data: ReportIn, user: User = Depends(current_user), db: Session = Depends(get_db)
 ):
-    owner = owner_of(db, data.content_type, data.target)
+    owner = reportable_owner(db, user, data.content_type, data.target)
     if not owner:
         raise HTTPException(404, "We could not find that")
     if owner.id == user.id:

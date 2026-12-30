@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.core.security import clerk_id_from
 from app.models.blog import BlogPost
@@ -90,6 +91,13 @@ def setup(
 ):
     if find_member(db, clerk_id):
         raise HTTPException(409, "Your account is already set up")
+    if settings.signup_limit > 0:
+        member_count = db.scalar(select(func.count()).select_from(User)) or 0
+        if member_count >= settings.signup_limit:
+            raise HTTPException(
+                403,
+                "Independent Innovators is currently open to a small first group of pilot members and all spots are taken for now. Please check back soon!",
+            )
     email = clerk.verified_email(clerk_id)
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(409, "That email already has an account")

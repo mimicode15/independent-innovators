@@ -50,22 +50,28 @@ export default function Safety() {
         </h2>
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li>
-            Text you save (profiles, projects, usernames) is checked by simple
-            filters and an AI safety check before it appears. Your text is sent
-            to an AI provider, Groq, for that check.
+            Text you save (profiles, projects, ideas, clubs, blog posts,
+            trackers, and usernames) is checked by simple filters and an AI
+            safety check before it appears. Your text is sent to Groq for that
+            check. If the check is unavailable, saving pauses instead of letting
+            unchecked text through.
           </li>
           <li>
-            Text that is blocked is kept briefly so our team can review mistakes
-            and repeat problems.
+            Uploaded images are re-encoded on our server to strip hidden photo
+            metadata (such as GPS location and camera EXIF data), screened with
+            an automated vision check via Groq when available, and listed in our
+            admin review queue. Please upload logos, artwork, or project
+            screenshots rather than photos of real people&apos;s faces or
+            personal info.
           </li>
           <li>
-            Every profile and project has a Report button. People on our team
-            review reports, and AI never makes the final call on removing
-            someone.
+            Content that is blocked is logged briefly so our admin can review
+            mistakes and repeat problems.
           </li>
           <li>
-            Images are not scanned automatically yet, so please report anything
-            that does not belong.
+            Every public profile, project, idea, club, and post has a Report
+            button. Humans review reports, and AI never makes the final call on
+            removing someone.
           </li>
           <li>
             No system is perfect. We do not promise that everything is caught,

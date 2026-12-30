@@ -7,10 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
+from app.core.storage import storage_self_test
 from app.models.safety import ModerationLog, Report
+from app.models.upload import UploadedImage
 from app.models.user import User
 from app.routers.auth import current_user
 from app.services.content import owner_of, preview, remove_content
+from app.services.uploads import admin_remove_image, where_used
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -112,3 +115,66 @@ def moderation_log(admin: User = Depends(require_admin), db: Session = Depends(g
         }
         for m, u in rows
     ]
+
+
+@router.get("/images")
+def list_images(
+    status: Literal["pending", "approved", "all"] = "pending",
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    stmt = select(UploadedImage, User.username).join(
+        User, User.id == UploadedImage.owner_id
+    )
+    if status == "pending":
+        stmt = stmt.where(UploadedImage.status == "pending")
+    elif status == "approved":
+        stmt = stmt.where(UploadedImage.status == "approved")
+    else:
+        stmt = stmt.where(UploadedImage.status != "removed")
+    rows = db.execute(stmt.order_by(UploadedImage.created_at.desc()).limit(100)).all()
+    return [
+        {
+            "id": img.id,
+            "url": img.url,
+            "owner": username,
+            "status": img.status,
+            "moderation_note": img.moderation_note,
+            "used_in": where_used(db, img.url),
+            "created_at": img.created_at.isoformat(),
+        }
+        for img, username in rows
+    ]
+
+
+@router.post("/images/{image_id}/approve")
+def approve_image(
+    image_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    row = db.get(UploadedImage, image_id)
+    if not row or row.status == "removed":
+        raise HTTPException(404, "Image not found")
+    row.status = "approved"
+    row.moderation_note = "admin_approved"
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/images/{image_id}/remove")
+def remove_image_endpoint(
+    image_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    row = db.get(UploadedImage, image_id)
+    if not row or row.status == "removed":
+        raise HTTPException(404, "Image not found")
+    admin_remove_image(db, row)
+    return {"ok": True}
+
+
+@router.post("/storage-check")
+def check_storage(admin: User = Depends(require_admin)):
+    return storage_self_test()
