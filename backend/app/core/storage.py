@@ -33,22 +33,51 @@ Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 _IMAGE_SEM = threading.Semaphore(2)  # cap concurrent Pillow decodes on 512 MB dyno
 
 
+SUPABASE_HOST = re.compile(r"([a-z0-9]{20})(?:\.storage)?\.supabase\.(?:co|in)")
+REGION_RE = re.compile(r"[a-z0-9-]{2,30}")
+_region_override: dict[str, str] = {}
+
+
+def _clean(value: str) -> str:
+    """Drop stray spaces, quotes and backticks pasted into an env value."""
+    return (value or "").strip().strip("\"'`").strip()
+
+
 def _bucket() -> str:
-    return settings.r2_bucket.strip()
+    return _clean(settings.r2_bucket)
 
 
 def _public_url() -> str:
-    return settings.r2_public_url.strip().rstrip("/")
+    return _clean(settings.r2_public_url).rstrip("/")
+
+
+def _supabase_ref(value: str) -> str:
+    match = SUPABASE_HOST.search((value or "").lower())
+    return match.group(1) if match else ""
 
 
 def _endpoint_url() -> str:
-    explicit = settings.r2_endpoint_url.strip()
+    explicit = _clean(settings.r2_endpoint_url)
+    # For Supabase, the S3 address follows from the project itself, so a
+    # missing or mistyped R2_ENDPOINT_URL can't break uploads.
+    ref = _supabase_ref(settings.r2_public_url) or _supabase_ref(explicit)
+    if ref:
+        return f"https://{ref}.storage.supabase.co/storage/v1/s3"
     if explicit:
+        if "://" not in explicit and "." in explicit and " " not in explicit:
+            explicit = "https://" + explicit
         return explicit
-    account = settings.r2_account_id.strip()
+    account = _clean(settings.r2_account_id)
     if account:
         return f"https://{account}.r2.cloudflarestorage.com"
     return ""
+
+
+def _region(endpoint: str) -> str:
+    if endpoint in _region_override:
+        return _region_override[endpoint]
+    region = _clean(settings.r2_region).lower()
+    return region if REGION_RE.fullmatch(region) else "auto"
 
 
 def use_r2() -> bool:
@@ -77,22 +106,48 @@ def _r2_client(endpoint: str, key_id: str, secret: str, region: str):
 
 def r2():
     endpoint = _endpoint_url()
-    parsed = urlparse(endpoint)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        logger.error("Invalid S3/R2 endpoint URL configured: %r", endpoint)
+    try:
+        parsed = urlparse(endpoint)
+        valid = parsed.scheme in ("http", "https") and bool(parsed.netloc)
+    except ValueError:
+        valid = False
+    if not valid:
+        logger.error("Invalid or missing S3 endpoint URL (length %d)", len(endpoint))
         raise HTTPException(
             502,
             "Image storage endpoint is not configured properly. Please check R2_ENDPOINT_URL.",
         )
-    key_id = settings.r2_access_key_id.strip()
-    secret = settings.r2_secret_access_key.strip()
+    key_id = _clean(settings.r2_access_key_id)
+    secret = _clean(settings.r2_secret_access_key)
     if not key_id or not secret:
         logger.error("S3/R2 credentials are missing while R2_BUCKET is set")
         raise HTTPException(
             502,
             "Image storage credentials are missing on the server.",
         )
-    return _r2_client(endpoint, key_id, secret, settings.r2_region.strip() or "auto")
+    return _r2_client(endpoint, key_id, secret, _region(endpoint))
+
+
+def _put(**kwargs):
+    """Upload, retrying once with region "auto" if Supabase rejects the region."""
+    try:
+        return r2().put_object(**kwargs)
+    except ClientError as exc:
+        endpoint = _endpoint_url()
+        err = exc.response.get("Error", {})
+        text = f"{err.get('Code', '')} {err.get('Message', '')}".lower()
+        if (
+            not _supabase_ref(endpoint)
+            or _region(endpoint) == "auto"
+            or not ("signature" in text or "region" in text)
+        ):
+            raise
+        _region_override[endpoint] = "auto"
+        try:
+            return r2().put_object(**kwargs)
+        except Exception:
+            _region_override.pop(endpoint, None)
+            raise exc
 
 
 def detect_ext(data: bytes) -> str | None:
@@ -187,7 +242,7 @@ def store_clean_image(clean_bytes: bytes, ext: str) -> str:
                 "Image storage public URL is not configured on the server.",
             )
         try:
-            r2().put_object(
+            _put(
                 Bucket=bucket,
                 Key=name,
                 Body=clean_bytes,
@@ -296,7 +351,8 @@ def storage_self_test() -> dict:
         return result
 
     try:
-        client.put_object(Bucket=bucket, Key=key, Body=payload, ContentType="image/png")
+        _put(Bucket=bucket, Key=key, Body=payload, ContentType="image/png")
+        client = r2()
         result["put_ok"] = True
         obj = client.get_object(Bucket=bucket, Key=key)
         got = obj["Body"].read()
@@ -311,7 +367,11 @@ def storage_self_test() -> dict:
         code = exc.response.get("Error", {}).get("Code", "ClientError")
         status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
         result["error_code"] = str(code)
-        result["detail"] = f"S3 error {code} (HTTP {status}). Check bucket name, S3 key/secret, and bucket policies."
+        message = str(exc.response.get("Error", {}).get("Message", ""))[:200]
+        result["detail"] = (
+            f"S3 error {code} (HTTP {status}): {message} "
+            "Check R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET and R2_REGION."
+        )
     except BotoCoreError as exc:
         result["error_code"] = type(exc).__name__
         result["detail"] = "Could not connect to S3 endpoint. Check R2_ENDPOINT_URL and R2_REGION."
