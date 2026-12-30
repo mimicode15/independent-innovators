@@ -65,18 +65,19 @@ export default function SiteNav() {
       >
         <Link
           to="/"
-          className="inline-flex min-h-[44px] items-center rounded-lg px-1 font-display text-lg font-bold text-teal sm:text-xl"
+          className="inline-flex min-h-[44px] min-w-0 items-center gap-2 rounded-lg px-1 font-display text-base font-bold text-teal sm:text-xl md:text-sm lg:text-xl"
         >
-          independent<span className="text-coral">.</span>innovators
+          <img src="/icon-192.png?v=3" alt="" width="40" height="40" className="h-9 w-9 shrink-0 object-contain sm:h-10 sm:w-10" />
+          <span className="whitespace-nowrap">independent<span className="text-coral">.</span>innovators</span>
         </Link>
 
         {/* Desktop links */}
-        <div className="hidden items-center gap-1 font-display text-sm font-bold md:flex lg:gap-2">
+        <div className="hidden items-center gap-0 font-display text-sm font-bold md:flex lg:gap-2">
           {NAV_LINKS.map((item) => (
             <Link
               key={item.to}
               to={item.to}
-              className={`inline-flex min-h-[44px] items-center rounded-full px-3.5 py-2 transition hover:text-teal ${
+              className={`inline-flex min-h-[44px] items-center rounded-full px-2 py-2 lg:px-3.5 transition hover:text-teal ${
                 isActive(item.to)
                   ? "bg-mint/70 text-ink underline decoration-2 underline-offset-4"
                   : ""
@@ -88,7 +89,7 @@ export default function SiteNav() {
           {isLoaded && isSignedIn ? (
             <Link
               to="/dashboard"
-              className="ii-btn ml-1 inline-flex min-h-[44px] items-center rounded-full border-2 border-ink bg-coral px-5 py-2 shadow-[3px_3px_0_#1f2d2d]"
+              className="ii-btn ml-1 inline-flex min-h-[44px] items-center rounded-full border-2 border-ink bg-coral px-3.5 py-2 lg:px-5 shadow-[3px_3px_0_#1f2d2d]"
             >
               Dashboard
             </Link>
@@ -96,13 +97,13 @@ export default function SiteNav() {
             <>
               <Link
                 to="/login"
-                className="inline-flex min-h-[44px] items-center rounded-full px-3.5 py-2 transition hover:text-teal"
+                className="inline-flex min-h-[44px] items-center rounded-full px-2 py-2 lg:px-3.5 transition hover:text-teal"
               >
                 Sign in
               </Link>
               <Link
                 to="/join"
-                className="ii-btn ml-1 inline-flex min-h-[44px] items-center rounded-full border-2 border-ink bg-coral px-5 py-2 shadow-[3px_3px_0_#1f2d2d]"
+                className="ii-btn ml-1 inline-flex min-h-[44px] items-center rounded-full border-2 border-ink bg-coral px-3.5 py-2 lg:px-5 shadow-[3px_3px_0_#1f2d2d]"
               >
                 Join
               </Link>
@@ -118,7 +119,7 @@ export default function SiteNav() {
           aria-expanded={open}
           aria-controls="mobile-nav-drawer"
           onClick={() => setOpen((v) => !v)}
-          className="ii-btn inline-flex h-11 w-11 items-center justify-center rounded-xl border-2 border-ink bg-cream shadow-[3px_3px_0_#1f2d2d] md:hidden"
+          className="ii-btn inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-cream shadow-[3px_3px_0_#1f2d2d] md:hidden"
         >
           <svg
             width="22"
@@ -178,7 +179,7 @@ export default function SiteNav() {
                   <Link
                     to="/dashboard"
                     onClick={() => setOpen(false)}
-                    className="ii-btn flex min-h-[44px] w-full items-center justify-center rounded-full border-2 border-ink bg-coral px-5 py-2.5 shadow-[3px_3px_0_#1f2d2d]"
+                    className="ii-btn flex min-h-[44px] w-full items-center justify-center rounded-full border-2 border-ink bg-coral px-3.5 py-2 lg:px-5.5 shadow-[3px_3px_0_#1f2d2d]"
                   >
                     Dashboard
                   </Link>
@@ -195,7 +196,7 @@ export default function SiteNav() {
                   <Link
                     to="/join"
                     onClick={() => setOpen(false)}
-                    className="ii-btn flex min-h-[44px] w-full items-center justify-center rounded-full border-2 border-ink bg-coral px-5 py-2.5 shadow-[3px_3px_0_#1f2d2d]"
+                    className="ii-btn flex min-h-[44px] w-full items-center justify-center rounded-full border-2 border-ink bg-coral px-3.5 py-2 lg:px-5.5 shadow-[3px_3px_0_#1f2d2d]"
                   >
                     Join
                   </Link>

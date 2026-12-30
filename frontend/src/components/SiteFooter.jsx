@@ -7,6 +7,9 @@ export default function SiteFooter() {
   return (
     <footer className="mt-auto border-t-2 border-dashed border-ink/20">
       <div className="mx-auto max-w-6xl px-4 py-8 text-center text-sm sm:px-6">
+        <Link to="/" aria-label="Independent Innovators home" className="mb-3 inline-block">
+          <img src="/icon-192.png?v=3" alt="" width="48" height="48" className="h-12 w-12 object-contain" />
+        </Link>
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-display font-bold">
           <Link to="/projects" className="inline-flex min-h-[44px] items-center px-1 hover:text-teal hover:underline">
             Projects
