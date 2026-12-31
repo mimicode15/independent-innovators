@@ -3,13 +3,32 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { CATEGORIES, inputClass } from "../lib/options";
 import SiteNav from "../components/SiteNav";
+import PageSkeleton from "../components/PageSkeleton";
+import FieldError from "../components/FieldError";
+import { fieldBorder } from "../lib/validation";
+
+function validateIdea(f) {
+  const errs = {};
+  const t = f.title.trim();
+  const b = f.body.trim();
+  if (t.length < 5) {
+    errs.title = "Title must be at least 5 characters.";
+  } else if (t.length > 100) {
+    errs.title = "Title must be 100 characters or fewer.";
+  }
+  if (b.length < 20) {
+    errs.body = "Description must be at least 20 characters.";
+  } else if (b.length > 2000) {
+    errs.body = "Description must be 2,000 characters or fewer.";
+  }
+  return errs;
+}
 
 export default function IdeaForm() {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [tags, setTags] = useState([]);
+  const [f, setF] = useState({ title: "", body: "", tags: [] });
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -19,32 +38,49 @@ export default function IdeaForm() {
       .catch(() => navigate("/login"));
   }, [navigate]);
 
-  const toggle = (t) =>
-    setTags(
-      tags.includes(t)
-        ? tags.filter((x) => x !== t)
-        : tags.length < 3
-          ? [...tags, t]
-          : tags,
-    );
+  function toggle(tag) {
+    const has = f.tags.includes(tag);
+    if (!has && f.tags.length >= 3) return;
+    setF({
+      ...f,
+      tags: has ? f.tags.filter((t) => t !== tag) : [...f.tags, tag],
+    });
+    setError("");
+  }
+
+  function onBlur(k) {
+    const errs = validateIdea(f);
+    setFieldErrors((prev) => ({ ...prev, [k]: errs[k] || "" }));
+  }
 
   async function submit(e) {
     e.preventDefault();
     setError("");
+    const errs = validateIdea(f);
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      const id = errs.title ? "idea-title" : errs.body ? "idea-body" : null;
+      if (id) document.getElementById(id)?.focus();
+      return;
+    }
+
     setBusy(true);
     try {
-      const r = await api("/ideas", {
+      const res = await api("/ideas", {
         method: "POST",
-        body: { title, body, tags },
+        body: { title: f.title.trim(), body: f.body.trim(), tags: f.tags },
       });
-      navigate(`/ideas/${r.id}`);
+      navigate(`/ideas/${res.id}`);
     } catch (err) {
       setError(err.message);
       setBusy(false);
     }
   }
 
-  if (!ready) return null;
+  if (!ready) {
+    return <PageSkeleton variant="form" label="Loading idea form..." />;
+  }
+
   return (
     <div>
       <SiteNav />
@@ -53,77 +89,106 @@ export default function IdeaForm() {
           &larr; Idea Garden
         </Link>
         <form
+          noValidate
           onSubmit={submit}
-          className="mt-4 space-y-5 rounded-2xl border-2 border-ink bg-cream p-8 shadow-[6px_6px_0_#117a7a]"
+          className="mt-4 space-y-5 rounded-2xl border-2 border-ink bg-cream p-6 shadow-[6px_6px_0_#117a7a] sm:p-8"
         >
           <h1 className="font-display text-2xl font-bold text-teal">
             Plant an idea
           </h1>
 
           <div>
-            <label className="font-bold" htmlFor="title">
-              Title ({title.length}/100)
-            </label>
+            <div className="flex items-baseline justify-between gap-2">
+              <label className="font-bold" htmlFor="idea-title">
+                Title <span className="text-coral">*</span>
+              </label>
+              <span className="text-xs font-bold text-ink/70">
+                {f.title.trim().length}/100 (min 5)
+              </span>
+            </div>
             <input
-              id="title"
-              className={`${inputClass} mt-1`}
+              id="idea-title"
+              className={`${inputClass} mt-1 ${fieldBorder(fieldErrors.title)}`}
               maxLength={100}
-              minLength={5}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-              placeholder="A monthly swap for teen zine makers"
+              value={f.title}
+              onChange={(e) => {
+                setF({ ...f, title: e.target.value });
+                setError("");
+                if (fieldErrors.title) {
+                  setFieldErrors((p) => ({ ...p, title: "" }));
+                }
+              }}
+              onBlur={() => onBlur("title")}
+              aria-invalid={Boolean(fieldErrors.title)}
+              aria-describedby={fieldErrors.title ? "idea-title-err" : undefined}
+              placeholder="e.g. A zine written by students across three cities"
             />
+            <FieldError id="idea-title-err" message={fieldErrors.title} />
           </div>
 
           <div>
-            <label className="font-bold" htmlFor="body">
-              Describe it ({body.length}/2000)
-            </label>
+            <div className="flex items-baseline justify-between gap-2">
+              <label className="font-bold" htmlFor="idea-body">
+                Tell people about it <span className="text-coral">*</span>
+              </label>
+              <span className="text-xs font-bold text-ink/70">
+                {f.body.trim().length}/2,000 (min 20)
+              </span>
+            </div>
             <textarea
-              id="body"
-              rows={7}
-              className={`${inputClass} mt-1`}
+              id="idea-body"
+              rows={6}
+              className={`${inputClass} mt-1 ${fieldBorder(fieldErrors.body)}`}
               maxLength={2000}
-              minLength={20}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              required
-              placeholder="What problem does it solve? Who is it for? What would a first version look like?"
+              value={f.body}
+              onChange={(e) => {
+                setF({ ...f, body: e.target.value });
+                setError("");
+                if (fieldErrors.body) {
+                  setFieldErrors((p) => ({ ...p, body: "" }));
+                }
+              }}
+              onBlur={() => onBlur("body")}
+              aria-invalid={Boolean(fieldErrors.body)}
+              aria-describedby={fieldErrors.body ? "idea-body-err" : undefined}
+              placeholder="What would you build, who is it for, and what feedback do you want?"
             />
+            <FieldError id="idea-body-err" message={fieldErrors.body} />
           </div>
 
           <div>
-            <p className="font-bold">Topics (up to 3)</p>
+            <p className="font-bold">Tags (optional, up to 3)</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {CATEGORIES.map((t) => (
+              {CATEGORIES.map((c) => (
                 <button
-                  key={t}
+                  key={c}
                   type="button"
-                  aria-pressed={tags.includes(t)}
-                  onClick={() => toggle(t)}
-                  className={`rounded-full border-2 border-ink px-4 py-1 text-sm font-bold ${tags.includes(t) ? "bg-coral" : "bg-white"}`}
+                  aria-pressed={f.tags.includes(c)}
+                  onClick={() => toggle(c)}
+                  className={`rounded-full border-2 border-ink px-4 py-1 text-sm font-bold ${f.tags.includes(c) ? "bg-coral" : "bg-white"}`}
                 >
-                  {t}
+                  {c}
                 </button>
               ))}
             </div>
           </div>
 
-          <p className="text-sm">
-            Ideas are always public. Please do not include phone numbers,
-            emails, or personal details.
-          </p>
           {error && (
-            <p role="alert" className="font-bold text-red-700">
+            <p
+              role="alert"
+              className="rounded-xl border-2 border-red-700 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-800"
+            >
               {error}
             </p>
           )}
+
           <button
+            type="submit"
             disabled={busy}
-            className="rounded-full border-2 border-ink bg-coral px-8 py-3 font-display font-bold shadow-[3px_3px_0_#1f2d2d] disabled:opacity-60"
+            onMouseDown={(e) => e.preventDefault()}
+            className="ii-btn rounded-full border-2 border-ink bg-coral px-8 py-3 font-display font-bold shadow-[3px_3px_0_#1f2d2d] disabled:opacity-60"
           >
-            {busy ? "Planting..." : "Plant it"}
+            {busy ? "Posting..." : "Post idea"}
           </button>
         </form>
       </main>

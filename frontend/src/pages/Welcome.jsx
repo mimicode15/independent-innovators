@@ -1,3 +1,4 @@
+import PageSkeleton from "../components/PageSkeleton";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
@@ -55,7 +56,7 @@ export default function Welcome() {
     }
   }
 
-  if (!profile) return null;
+  if (!profile) return <PageSkeleton variant="form" label="Loading your welcome desk..." />;
   return (
     <main className="mx-auto max-w-xl px-6 py-14">
       <p className="font-display text-sm font-bold text-coral">

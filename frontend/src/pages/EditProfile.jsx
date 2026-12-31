@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { CATEGORIES, inputClass } from "../lib/options";
 import SiteNav from "../components/SiteNav";
+import PageSkeleton from "../components/PageSkeleton";
 import PalettePicker from "../components/PalettePicker";
 import ImageUpload from "../components/ImageUpload";
 import ProfileView from "../components/ProfileView";
@@ -179,7 +180,7 @@ export default function EditProfile() {
       .catch(() => navigate("/login"));
   }, [navigate]);
 
-  if (!p) return null;
+  if (!p) return <PageSkeleton variant="form" label="Loading your profile editor..." />;
 
   const earnedSet = new Set(badges.filter((b) => b.earned).map((b) => b.id));
   const badgeHow = Object.fromEntries(badges.map((b) => [b.id, b.how]));
@@ -277,7 +278,10 @@ export default function EditProfile() {
         <div className="grid gap-8 lg:grid-cols-2">
           <div className="rounded-2xl border-2 border-ink bg-cream p-5 shadow-[6px_6px_0_#117a7a] sm:p-6">
             <label className="block font-display font-bold">
-              Display name
+              <span className="flex items-baseline justify-between">
+                <span>Display name</span>
+                <span className="text-xs font-bold text-ink/70">{(p.display_name || "").length}/50</span>
+              </span>
               <input
                 className={`${inputClass} mt-1`}
                 maxLength={50}
@@ -287,7 +291,10 @@ export default function EditProfile() {
             </label>
 
             <label className="mt-4 block font-display font-bold">
-              Bio
+              <span className="flex items-baseline justify-between">
+                <span>Bio</span>
+                <span className="text-xs font-bold text-ink/70">{(p.bio || "").length}/500</span>
+              </span>
               <textarea
                 className={`${inputClass} mt-1`}
                 rows={4}

@@ -2,8 +2,8 @@ import logging
 import re
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 import app.models.blog  # noqa: F401
@@ -30,6 +30,8 @@ from app.routers import (
     trackers,
     webhooks,
 )
+
+logger = logging.getLogger(__name__)
 
 _SENSITIVE_QUERY_RE = re.compile(
     r'((?:__clerk_handshake|__clerk_db_jwt|__clerk_ticket|token|code)=)[^&\s"]+',
@@ -72,6 +74,21 @@ app = FastAPI(
     openapi_url=None if settings.production else "/openapi.json",
 )
 app.middleware("http")(protect)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception(
+        "Unhandled server error on %s %s",
+        request.method,
+        redact_log_text(str(request.url.path)),
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Something went wrong on our end. Please try again."},
+    )
+
+
 for r in (
     auth,
     profile,

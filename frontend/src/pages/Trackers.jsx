@@ -3,11 +3,16 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { inputClass } from "../lib/options";
 import SiteNav from "../components/SiteNav";
+import PageSkeleton from "../components/PageSkeleton";
 import ProgressBar from "../components/ProgressBar";
+import FieldError from "../components/FieldError";
+import { fieldBorder } from "../lib/validation";
 
 function TrackerCard({ t, onChange, onDrop }) {
   const [text, setText] = useState("");
+  const [itemError, setItemError] = useState("");
   const [error, setError] = useState("");
+  const [adding, setAdding] = useState(false);
 
   async function run(path, method, body) {
     setError("");
@@ -21,7 +26,19 @@ function TrackerCard({ t, onChange, onDrop }) {
 
   async function addItem(e) {
     e.preventDefault();
-    const r = await run(`/trackers/${t.id}/items`, "POST", { text });
+    const cleaned = text.trim();
+    if (cleaned.length < 2) {
+      setItemError("Goal text must be at least 2 characters.");
+      return;
+    }
+    if (cleaned.length > 200) {
+      setItemError("Goal text must be 200 characters or fewer.");
+      return;
+    }
+    setItemError("");
+    setAdding(true);
+    const r = await run(`/trackers/${t.id}/items`, "POST", { text: cleaned });
+    setAdding(false);
     if (r) {
       onChange(r);
       setText("");
@@ -59,22 +76,26 @@ function TrackerCard({ t, onChange, onDrop }) {
         {t.items.length === 0 && (
           <li className="text-sm">No goals yet. Add your first one below.</li>
         )}
-        {t.items.map((i) => (
-          <li key={i.id} className="flex items-center justify-between gap-3">
-            <label className="flex items-center gap-2">
+        {t.items.map((item) => (
+          <li
+            key={item.id}
+            className="flex items-center justify-between gap-2 rounded-xl border border-ink/20 bg-cream/60 px-3 py-2"
+          >
+            <label className="flex flex-1 cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
-                checked={i.done}
-                onChange={() => toggle(i)}
+                checked={item.done}
+                onChange={() => toggle(item)}
               />
-              <span className={i.done ? "line-through opacity-60" : ""}>
-                {i.text}
+              <span className={item.done ? "font-bold text-teal" : ""}>
+                {item.text}
               </span>
             </label>
             <button
-              onClick={() => removeItem(i)}
-              className="text-sm font-bold underline"
-              aria-label={`Remove ${i.text}`}
+              type="button"
+              onClick={() => removeItem(item)}
+              className="text-xs font-bold text-red-700 underline"
+              aria-label={`Remove ${item.text}`}
             >
               Remove
             </button>
@@ -82,33 +103,53 @@ function TrackerCard({ t, onChange, onDrop }) {
         ))}
       </ul>
 
-      <form onSubmit={addItem} className="mt-4 flex gap-2">
-        <input
-          className={inputClass}
-          maxLength={200}
-          minLength={2}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Add a goal or milestone"
-          aria-label="New goal"
-          required
-        />
-        <button className="rounded-full border-2 border-ink bg-coral px-5 font-bold">
-          Add
-        </button>
+      <form noValidate onSubmit={addItem} className="mt-4">
+        <div className="flex gap-2">
+          <input
+            className={`${inputClass} ${fieldBorder(itemError)}`}
+            maxLength={200}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (itemError) setItemError("");
+              if (error) setError("");
+            }}
+            placeholder="Add a goal (2–200 chars)"
+            aria-label="New goal"
+            aria-invalid={Boolean(itemError)}
+          />
+          <button
+            type="submit"
+            disabled={adding}
+            onMouseDown={(e) => e.preventDefault()}
+            className="ii-btn rounded-full border-2 border-ink bg-mint px-5 font-display text-sm font-bold shadow-[2px_2px_0_#1f2d2d] disabled:opacity-60"
+          >
+            {adding ? "Adding..." : "Add"}
+          </button>
+        </div>
+        <FieldError message={itemError} />
       </form>
+
       {error && (
         <p role="alert" className="mt-2 text-sm font-bold text-red-700">
           {error}
         </p>
       )}
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink/20 pt-4">
-        <label className="flex items-center gap-2 font-bold">
-          <input type="checkbox" checked={t.show_on_profile} onChange={share} />
-          Show progress on my public page
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-ink/15 pt-3 text-sm">
+        <label className="flex cursor-pointer items-center gap-2 font-bold">
+          <input
+            type="checkbox"
+            checked={t.show_on_profile}
+            onChange={share}
+          />
+          Show on my public page
         </label>
-        <button onClick={removeTracker} className="text-sm font-bold underline">
+        <button
+          type="button"
+          onClick={removeTracker}
+          className="font-bold text-red-700 underline"
+        >
           Delete tracker
         </button>
       </div>
@@ -120,7 +161,9 @@ export default function Trackers() {
   const navigate = useNavigate();
   const [list, setList] = useState(null);
   const [title, setTitle] = useState("");
+  const [titleError, setTitleError] = useState("");
   const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     api("/trackers")
@@ -131,16 +174,35 @@ export default function Trackers() {
   async function create(e) {
     e.preventDefault();
     setError("");
+    const cleaned = title.trim();
+    if (cleaned.length < 3) {
+      setTitleError("Tracker title must be at least 3 characters.");
+      return;
+    }
+    if (cleaned.length > 80) {
+      setTitleError("Tracker title must be 80 characters or fewer.");
+      return;
+    }
+    setTitleError("");
+    setCreating(true);
     try {
-      const t = await api("/trackers", { method: "POST", body: { title } });
+      const t = await api("/trackers", {
+        method: "POST",
+        body: { title: cleaned },
+      });
       setList([t, ...list]);
       setTitle("");
     } catch (err) {
       setError(err.message);
+    } finally {
+      setCreating(false);
     }
   }
 
-  if (!list) return null;
+  if (!list) {
+    return <PageSkeleton variant="list" label="Loading your trackers..." />;
+  }
+
   return (
     <div>
       <SiteNav />
@@ -153,29 +215,56 @@ export default function Trackers() {
           on your page.
         </p>
 
-        <form onSubmit={create} className="mt-5 flex gap-2">
-          <input
-            className={inputClass}
-            maxLength={80}
-            minLength={3}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="New tracker, e.g. Launch my zine"
-            aria-label="Tracker title"
-            required
-          />
-          <button className="rounded-full border-2 border-ink bg-coral px-6 font-display font-bold shadow-[3px_3px_0_#1f2d2d]">
-            Create
-          </button>
+        <form noValidate onSubmit={create} className="mt-5">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex-1">
+              <input
+                className={`${inputClass} ${fieldBorder(titleError)}`}
+                maxLength={80}
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (titleError) setTitleError("");
+                  if (error) setError("");
+                }}
+                onBlur={() => {
+                  if (title.trim() && title.trim().length < 3) {
+                    setTitleError("Tracker title must be at least 3 characters.");
+                  }
+                }}
+                placeholder="New tracker, e.g. Launch my zine (3–80 chars)"
+                aria-label="Tracker title"
+                aria-invalid={Boolean(titleError)}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={creating}
+              onMouseDown={(e) => e.preventDefault()}
+              className="ii-btn min-h-[44px] rounded-full border-2 border-ink bg-coral px-6 font-display font-bold shadow-[3px_3px_0_#1f2d2d] disabled:opacity-60"
+            >
+              {creating ? "Creating..." : "Create"}
+            </button>
+          </div>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <FieldError message={titleError} />
+            <span className="ml-auto text-xs font-bold text-ink/70">
+              {title.trim().length}/80
+            </span>
+          </div>
         </form>
+
         {error && (
-          <p role="alert" className="mt-2 font-bold text-red-700">
+          <p
+            role="alert"
+            className="mt-3 rounded-xl border-2 border-red-700 bg-red-50 px-4 py-2 text-sm font-bold text-red-800"
+          >
             {error}
           </p>
         )}
 
         {list.length === 0 && (
-          <p className="mt-6 rounded-2xl border-2 border-dashed border-ink p-8 text-center">
+          <p className="mt-6 rounded-2xl border-2 border-dashed border-ink bg-white/70 p-8 text-center">
             No trackers yet. Create one to start tracking a goal.
           </p>
         )}

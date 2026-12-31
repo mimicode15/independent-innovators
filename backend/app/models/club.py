@@ -21,7 +21,7 @@ class Club(Base):
     slug: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     description: Mapped[str] = mapped_column(String(300))
     visibility: Mapped[str] = mapped_column(String(10))
-    invite_code: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    invite_code: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     status: Mapped[str] = mapped_column(
         String(20), default="published", server_default="published"
     )

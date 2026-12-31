@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import SiteNav from "../components/SiteNav";
+import PageSkeleton from "../components/PageSkeleton";
 
 export default function BlogManage() {
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ export default function BlogManage() {
     }
   }
 
-  if (!posts || !me) return null;
+  if (!posts || !me) return <PageSkeleton variant="list" label="Loading your blog..." />;
   return (
     <div>
       <SiteNav />

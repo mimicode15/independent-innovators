@@ -6,21 +6,60 @@ import SiteNav from "../components/SiteNav";
 import ProjectCard from "../components/ProjectCard";
 
 const PAGE = 12;
+
+const EXAMPLE_PROJECTS = [
+  {
+    name: "Pocket Weather Station",
+    category: "Coding",
+    short_description:
+      "A palm-sized micro:bit sensor that logs classroom temperature and humidity to a simple web chart.",
+    looking_for: ["Feedback", "Testers"],
+  },
+  {
+    name: "Paper Trail Zine",
+    category: "Writing",
+    short_description:
+      "A monthly teen-run print and PDF zine featuring short fiction, comics, and essays from young writers.",
+    looking_for: ["Writers", "Illustrators"],
+  },
+  {
+    name: "SeedSwap Map",
+    category: "Nonprofit",
+    short_description:
+      "A neighbourhood directory helping student garden clubs trade heirloom vegetable seeds every spring.",
+    looking_for: ["Design help", "Co-builder"],
+  },
+];
+
 const SCRAMBLE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 function ScramblePill({ label, active, onClick }) {
   const [text, setText] = useState(label);
   const timerRef = useRef(null);
 
+  function stopAndReset() {
+    if (timerRef.current !== null) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setText(label);
+  }
+
   function triggerScramble() {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    clearInterval(timerRef.current);
+    if (active) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      stopAndReset();
+      return;
+    }
+    if (timerRef.current !== null) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
     let step = 0;
     timerRef.current = setInterval(() => {
       step += 1;
       if (step >= label.length + 2) {
-        clearInterval(timerRef.current);
-        setText(label);
+        stopAndReset();
         return;
       }
       setText(
@@ -37,18 +76,44 @@ function ScramblePill({ label, active, onClick }) {
     }, 28);
   }
 
-  useEffect(() => () => clearInterval(timerRef.current), []);
+  useEffect(() => {
+    if (timerRef.current !== null) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setText(label);
+    return () => {
+      if (timerRef.current !== null) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [label, active]);
+
+  const shown = active ? label : text;
 
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={() => {
+        stopAndReset();
+        onClick();
+      }}
       onMouseEnter={triggerScramble}
-      onFocus={triggerScramble}
+      onMouseLeave={stopAndReset}
+      onBlur={stopAndReset}
+      aria-label={label}
       aria-pressed={active}
       className={`ii-btn rounded-full border-2 border-ink px-4 py-1.5 font-display text-xs font-bold shadow-[3px_3px_0_#1f2d2d] sm:text-sm ${active ? "bg-coral" : "bg-white"}`}
     >
-      {text}
+      <span className="relative inline-block whitespace-nowrap">
+        <span aria-hidden="true" className="invisible">
+          {label}
+        </span>
+        <span className="absolute inset-0 flex items-center justify-center">
+          {shown}
+        </span>
+      </span>
     </button>
   );
 }
@@ -279,13 +344,116 @@ export default function Directory() {
           </p>
         )}
 
+        {!loaded && !error && (
+          <div
+            aria-busy="true"
+            className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="h-52 animate-pulse rounded-2xl border-2 border-ink/25 bg-white/80 p-5 shadow-[5px_5px_0_#117a7a]/30"
+              />
+            ))}
+          </div>
+        )}
+
         {loaded && data.items.length === 0 && !error && (
-          <p className="mt-8 rounded-2xl border-2 border-dashed border-ink bg-white/70 p-8 text-center">
-            No projects match that yet.{" "}
-            <Link to="/projects/new" className="font-bold text-teal underline">
-              Add yours!
-            </Link>
-          </p>
+          <div className="mt-8">
+            <div className="rounded-2xl border-2 border-dashed border-ink bg-white/80 p-8 text-center">
+              {category || q.trim() ? (
+                <>
+                  <p className="font-display text-lg font-bold text-teal">
+                    No projects match that filter yet
+                  </p>
+                  <p className="mt-1 text-sm">
+                    Try clearing your search or category filter, or add the
+                    first project here.
+                  </p>
+                  <div className="mt-4 flex flex-wrap justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCategory("");
+                        setQ("");
+                        setPage(0);
+                      }}
+                      className="ii-btn rounded-full border-2 border-ink bg-white px-5 py-2 font-display text-sm font-bold shadow-[3px_3px_0_#1f2d2d]"
+                    >
+                      Clear filters
+                    </button>
+                    <Link
+                      to="/projects/new"
+                      className="ii-btn rounded-full border-2 border-ink bg-coral px-5 py-2 font-display text-sm font-bold shadow-[3px_3px_0_#1f2d2d]"
+                    >
+                      + Add your project
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="font-display text-xl font-bold text-teal">
+                    Be the first builder on the shelf
+                  </p>
+                  <p className="mx-auto mt-1 max-w-md text-sm">
+                    Share what you are making — a zine, a coding tool, art, or a
+                    community project.
+                  </p>
+                  <Link
+                    to="/projects/new"
+                    className="ii-btn mt-4 inline-flex items-center rounded-full border-2 border-ink bg-coral px-6 py-2.5 font-display text-sm font-bold shadow-[4px_4px_0_#1f2d2d]"
+                  >
+                    + Add your project
+                  </Link>
+                </>
+              )}
+            </div>
+
+            {!category && !q.trim() && (
+              <div className="mt-8">
+                <p className="mb-3 text-center font-display text-xs font-bold uppercase tracking-wide text-ink/70">
+                  Examples — these disappear once the first real project is added
+                </p>
+                <div
+                  aria-label="Example projects"
+                  className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+                >
+                  {EXAMPLE_PROJECTS.map((ex) => (
+                    <article
+                      key={ex.name}
+                      aria-disabled="true"
+                      className="pointer-events-none select-none rounded-2xl border-2 border-dashed border-ink/60 bg-white/85 p-5 opacity-90 shadow-[4px_4px_0_#117a7a]/40"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-md border-2 border-ink bg-sun px-2.5 py-0.5 font-display text-[11px] font-bold">
+                          Example
+                        </span>
+                        <span className="rounded-full border border-ink/40 bg-cream px-2.5 py-0.5 font-display text-[11px] font-bold">
+                          {ex.category}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 font-display text-lg font-bold text-ink">
+                        {ex.name}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-ink/80">
+                        {ex.short_description}
+                      </p>
+                      <div className="mt-4 flex flex-wrap gap-1.5">
+                        {ex.looking_for.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-full border border-ink/30 bg-mint/40 px-2.5 py-0.5 text-xs font-bold"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

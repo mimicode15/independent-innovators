@@ -5,6 +5,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import SessionGate from "./components/SessionGate";
 import SiteNav from "./components/SiteNav";
 import SiteFooter from "./components/SiteFooter";
+import PageSkeleton from "./components/PageSkeleton";
 import GyroscopeCursor from "./components/GyroscopeCursor";
 import DraftingRulers from "./components/DraftingRulers";
 
@@ -37,17 +38,6 @@ const Privacy = lazy(() =>
 const Terms = lazy(() =>
   import("./pages/Legal").then((m) => ({ default: m.Terms })),
 );
-
-function PageLoader() {
-  return (
-    <div>
-      <SiteNav />
-      <main className="mx-auto max-w-4xl px-6 py-16 text-center font-display text-sm font-bold text-teal">
-        Loading your maker&apos;s desk...
-      </main>
-    </div>
-  );
-}
 
 function NotFound() {
   return (
@@ -85,7 +75,7 @@ export default function App() {
       <SessionGate>
         <div className="flex min-h-screen flex-col">
           <div className="flex-1">
-            <Suspense fallback={<PageLoader />}>
+            <Suspense fallback={<PageSkeleton variant="list" />}>
               <Routes>
                 <Route path="/" element={<Landing />} />
                 <Route path="/join/*" element={<Auth mode="join" />} />

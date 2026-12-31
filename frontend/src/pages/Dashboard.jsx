@@ -4,6 +4,7 @@ import { useClerk } from "@clerk/react";
 import { motion, useReducedMotion } from "motion/react";
 import { api } from "../lib/api";
 import SiteNav from "../components/SiteNav";
+import PageSkeleton from "../components/PageSkeleton";
 import ProjectCard from "../components/ProjectCard";
 import ProfileView from "../components/ProfileView";
 import { BadgeGrid } from "../components/badges";
@@ -57,6 +58,24 @@ function TypedSubtitle() {
   );
 }
 
+function hasText(val) {
+  return typeof val === "string" && val.trim().length > 0;
+}
+
+function hasLinks(links) {
+  return (
+    Array.isArray(links) &&
+    links.some((l) => l && (hasText(l.url) || hasText(l.label)))
+  );
+}
+
+function hasAccomplishments(profile) {
+  const accs = Array.isArray(profile.accomplishments)
+    ? profile.accomplishments
+    : [];
+  return accs.some((a) => hasText(typeof a === "string" ? a : a?.text || ""));
+}
+
 export default function Dashboard() {
   const reduced = useReducedMotion();
   const [profile, setProfile] = useState(null);
@@ -89,13 +108,13 @@ export default function Dashboard() {
 
   const checklist = profile
     ? [
-        ["Write a bio", !!profile.bio, "/dashboard/profile"],
-        ["Add a logo", !!profile.logo_url, "/dashboard/profile"],
-        ["Add a banner", !!profile.banner_url, "/dashboard/profile"],
-        ["Add a link to your work", profile.links.length > 0, "/dashboard/profile"],
+        ["Write a bio", hasText(profile.bio), "/dashboard/profile"],
+        ["Add a logo", hasText(profile.logo_url), "/dashboard/profile"],
+        ["Add a banner", hasText(profile.banner_url), "/dashboard/profile"],
+        ["Add a link to your work", hasLinks(profile.links), "/dashboard/profile"],
         [
           "List an accomplishment",
-          profile.accomplishments.length > 0,
+          hasAccomplishments(profile),
           "/dashboard/profile",
         ],
         ["Add your first project", projects.length > 0, "/projects/new"],
@@ -103,7 +122,6 @@ export default function Dashboard() {
     : [];
   const done = checklist.filter(([, ok]) => ok).length;
 
-  // Fire geometric ink-confetti burst once per task per session when a task flips to done
   useEffect(() => {
     if (!profile || reduced) return;
     const currentDone = new Set(
@@ -133,16 +151,21 @@ export default function Dashboard() {
 
   const logout = () => signOut({ redirectUrl: "/" });
 
-  if (!profile) return null;
+  function scrollToProjects() {
+    const el = document.getElementById("my-projects");
+    if (el) el.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
+  }
+
+  if (!profile) {
+    return <PageSkeleton variant="dashboard" label="Loading your dashboard..." />;
+  }
 
   const navItems = [
     { to: `/u/${profile.username}`, label: "My page", primary: true },
     { to: "/dashboard/profile", label: "Edit page" },
     { to: "/dashboard/blog", label: "Blog" },
     { to: "/dashboard/trackers", label: "Trackers" },
-    { to: "/projects", label: "Projects" },
-    { to: "/ideas", label: "Idea Garden" },
-    { to: "/clubs", label: "Clubs" },
+    { action: scrollToProjects, label: "My projects" },
     { to: "/dashboard/account", label: "My account" },
     ...(isAdmin ? [{ to: "/admin", label: "Admin" }] : []),
   ];
@@ -158,23 +181,34 @@ export default function Dashboard() {
           <TypedSubtitle />
         </div>
 
-        {/* Single tactile control bar — wraps cleanly on mobile */}
+        {/* Personal workspace navigation — community links live in the top bar */}
         <nav
           aria-label="Workspace navigation"
           className="mt-7 rounded-2xl border-2 border-ink bg-white p-3 shadow-[5px_5px_0_#117a7a]"
         >
           <div className="flex flex-wrap items-center justify-center gap-2 font-display text-xs font-bold sm:text-sm">
-            {navItems.map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`ii-btn inline-flex min-h-[44px] items-center rounded-full border-2 border-ink px-4 py-2 shadow-[3px_3px_0_#1f2d2d] ${
-                  item.primary ? "bg-coral" : "bg-cream hover:bg-mint"
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
+            {navItems.map((item) =>
+              item.to ? (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  className={`ii-btn inline-flex min-h-[44px] items-center rounded-full border-2 border-ink px-4 py-2 shadow-[3px_3px_0_#1f2d2d] ${
+                    item.primary ? "bg-coral" : "bg-cream hover:bg-mint"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={item.action}
+                  className="ii-btn inline-flex min-h-[44px] items-center rounded-full border-2 border-ink bg-cream px-4 py-2 shadow-[3px_3px_0_#1f2d2d] hover:bg-mint"
+                >
+                  {item.label}
+                </button>
+              ),
+            )}
             <button
               type="button"
               onClick={logout}
@@ -199,40 +233,37 @@ export default function Dashboard() {
               )}
               <button
                 type="button"
-                aria-pressed={showPreview}
                 onClick={() => setShowPreview((v) => !v)}
-                className={`ii-btn inline-flex min-h-[44px] items-center rounded-full border-2 border-ink px-4 py-1.5 font-display text-xs font-bold shadow-[3px_3px_0_#1f2d2d] ${
-                  showPreview ? "bg-sun" : "bg-cream"
-                }`}
+                aria-expanded={showPreview}
+                className="ii-btn inline-flex min-h-[40px] items-center rounded-full border-2 border-ink bg-cream px-3.5 py-1 font-display text-xs font-bold shadow-[2px_2px_0_#1f2d2d]"
               >
-                {showPreview ? "Hide public preview" : "Preview my directory card"}
+                {showPreview ? "Hide public preview" : "See public preview"}
               </button>
             </div>
           </div>
 
-          {burstKey > 0 && !reduced && (
+          {burstKey > 0 && (
             <div
               key={burstKey}
               aria-hidden="true"
-              className="pointer-events-none absolute right-10 top-6"
+              className="pointer-events-none absolute right-10 top-6 z-20"
             >
               {CONFETTI.map((c, i) => (
                 <span
                   key={i}
+                  className={`ii-confetti absolute h-2.5 w-2.5 rounded-sm border border-ink ${c.bg}`}
                   style={{ "--tx": c.tx, "--ty": c.ty, "--rot": c.rot }}
-                  className={`ii-confetti-piece absolute h-2.5 w-2.5 rounded-sm border border-ink ${c.bg}`}
                 />
               ))}
             </div>
           )}
 
-          {/* 6-part segmented spring bar */}
           <div
             role="progressbar"
             aria-valuenow={done}
             aria-valuemin={0}
             aria-valuemax={checklist.length}
-            aria-label="Setup completion"
+            aria-label={`Setup progress: ${done} of ${checklist.length} steps complete`}
             className="mt-4 grid grid-cols-6 gap-2"
           >
             {checklist.map(([label, ok], i) => (
@@ -259,27 +290,32 @@ export default function Dashboard() {
             {checklist.map(([label, ok, href]) => (
               <li
                 key={label}
-                className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl border-2 border-ink/20 bg-cream/60 px-3.5 py-2 text-sm"
+                className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border-2 px-3.5 py-2 text-sm ${
+                  ok
+                    ? "border-teal/45 bg-mint/30"
+                    : "border-ink/20 bg-cream/60"
+                }`}
               >
-                <span className="relative inline-flex items-center gap-1.5">
-                  <span aria-hidden="true" className={ok ? "font-bold text-teal" : ""}>
+                <span className="inline-flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={
+                      ok
+                        ? "inline-flex h-5 w-5 items-center justify-center rounded-full border border-ink bg-teal text-xs font-bold text-white"
+                        : "inline-flex h-5 w-5 items-center justify-center rounded-full border border-ink/40 bg-white text-xs text-ink/50"
+                    }
+                  >
                     {ok ? "✓" : "○"}
                   </span>
-                  <span className={`relative ${ok ? "font-bold text-teal" : ""}`}>
+                  <span className={ok ? "font-bold text-teal" : ""}>
                     {label}
-                    {ok && (
-                      <motion.span
-                        aria-hidden="true"
-                        initial={reduced ? { scaleX: 1 } : { scaleX: 0 }}
-                        animate={{ scaleX: 1 }}
-                        transition={{ duration: 0.28, ease: "easeOut" }}
-                        style={{ transformOrigin: "left" }}
-                        className="absolute left-0 right-0 top-1/2 h-0.5 bg-teal"
-                      />
-                    )}
                   </span>
                 </span>
-                {!ok && (
+                {ok ? (
+                  <span className="font-display text-xs font-bold text-teal/80">
+                    Done
+                  </span>
+                ) : (
                   <Link
                     to={href}
                     className="inline-flex min-h-[36px] items-center font-display text-xs font-bold text-teal underline"
@@ -329,7 +365,7 @@ export default function Dashboard() {
         </section>
 
         {/* My projects */}
-        <section className="mt-10">
+        <section id="my-projects" className="mt-10 scroll-mt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-xl font-bold text-teal">
               My projects
