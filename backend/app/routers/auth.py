@@ -168,6 +168,7 @@ def export_me(user: User = Depends(current_user), db: Session = Depends(get_db))
                 "links": profile.links or [],
                 "accomplishments": profile.accomplishments or [],
                 "certs": profile.certs or [],
+                "stickers": profile.stickers or [],
             }
             if profile
             else None

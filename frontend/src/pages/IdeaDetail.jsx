@@ -4,6 +4,8 @@ import { api } from "../lib/api";
 import { inputClass } from "../lib/options";
 import SiteNav from "../components/SiteNav";
 import ReportButton from "../components/ReportButton";
+import FieldError from "../components/FieldError";
+import { fieldBorder } from "../lib/validation";
 
 export default function IdeaDetail() {
   const { id } = useParams();
@@ -11,6 +13,7 @@ export default function IdeaDetail() {
   const [idea, setIdea] = useState(null);
   const [missing, setMissing] = useState(false);
   const [text, setText] = useState("");
+  const [commentError, setCommentError] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -36,12 +39,22 @@ export default function IdeaDetail() {
 
   async function send(e) {
     e.preventDefault();
+    const cleaned = text.trim();
+    if (cleaned.length < 2) {
+      setCommentError("Feedback must be at least 2 characters.");
+      return;
+    }
+    if (cleaned.length > 1000) {
+      setCommentError("Feedback must be 1,000 characters or fewer.");
+      return;
+    }
+    setCommentError("");
     setError("");
     setBusy(true);
     try {
       const c = await api(`/ideas/${id}/comments`, {
         method: "POST",
-        body: { body: text },
+        body: { body: cleaned },
       });
       setIdea({
         ...idea,
@@ -50,7 +63,7 @@ export default function IdeaDetail() {
       });
       setText("");
     } catch (err) {
-      setError(err.message);
+      setCommentError(err.message);
     } finally {
       setBusy(false);
     }
@@ -77,8 +90,13 @@ export default function IdeaDetail() {
       )
     )
       return;
-    await api(`/ideas/${id}`, { method: "DELETE" });
-    navigate("/ideas");
+    setError("");
+    try {
+      await api(`/ideas/${id}`, { method: "DELETE" });
+      navigate("/ideas");
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   return (
@@ -163,21 +181,31 @@ export default function IdeaDetail() {
               </h2>
 
               {idea.signed_in ? (
-                <form onSubmit={send} className="mt-3">
+                <form noValidate onSubmit={send} className="mt-3">
                   <textarea
-                    className={inputClass}
+                    className={`${inputClass} ${fieldBorder(commentError)}`}
                     rows={3}
                     maxLength={1000}
-                    minLength={2}
                     value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    required
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      if (commentError) setCommentError("");
+                    }}
                     aria-label="Your feedback"
+                    aria-invalid={Boolean(commentError)}
                     placeholder="What's working? What would you change? Would you use this?"
                   />
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <FieldError message={commentError} />
+                    <span className="ml-auto text-xs font-bold text-ink/70">
+                      {text.trim().length}/1,000
+                    </span>
+                  </div>
                   <button
+                    type="submit"
                     disabled={busy}
-                    className="mt-2 rounded-full border-2 border-ink bg-coral px-6 py-2 font-display font-bold shadow-[3px_3px_0_#1f2d2d] disabled:opacity-60"
+                    onMouseDown={(e) => e.preventDefault()}
+                    className="ii-btn mt-2 rounded-full border-2 border-ink bg-coral px-6 py-2 font-display font-bold shadow-[3px_3px_0_#1f2d2d] disabled:opacity-60"
                   >
                     {busy ? "Posting..." : "Post feedback"}
                   </button>

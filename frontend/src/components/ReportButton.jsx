@@ -17,10 +17,13 @@ export default function ReportButton({ contentType, target }) {
   const [details, setDetails] = useState("");
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function send(e) {
     e.preventDefault();
+    if (busy) return;
     setError("");
+    setBusy(true);
     try {
       await api("/reports", {
         method: "POST",
@@ -38,6 +41,8 @@ export default function ReportButton({ contentType, target }) {
           ? "Please log in to send a report."
           : err.message,
       );
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -50,6 +55,7 @@ export default function ReportButton({ contentType, target }) {
   if (!open)
     return (
       <button
+        type="button"
         onClick={() => setOpen(true)}
         className="text-sm font-bold underline"
       >
@@ -59,6 +65,7 @@ export default function ReportButton({ contentType, target }) {
 
   return (
     <form
+      noValidate
       onSubmit={send}
       className="max-w-md space-y-3 rounded-2xl border-2 border-ink bg-white p-4"
     >
@@ -75,15 +82,20 @@ export default function ReportButton({ contentType, target }) {
           </option>
         ))}
       </select>
-      <textarea
-        className={inputClass}
-        rows={3}
-        maxLength={300}
-        value={details}
-        onChange={(e) => setDetails(e.target.value)}
-        placeholder="Anything else we should know? (optional)"
-        aria-label="Details"
-      />
+      <div>
+        <textarea
+          className={inputClass}
+          rows={3}
+          maxLength={300}
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+          placeholder="Anything else we should know? (optional)"
+          aria-label="Details"
+        />
+        <p className="mt-0.5 text-right text-xs font-bold text-ink/70">
+          {details.length}/300
+        </p>
+      </div>
       <p className="text-sm">
         If someone is in immediate danger, contact your local emergency services
         first.
@@ -94,8 +106,12 @@ export default function ReportButton({ contentType, target }) {
         </p>
       )}
       <div className="flex gap-3">
-        <button className="rounded-full border-2 border-ink bg-coral px-5 py-1 font-display font-bold">
-          Send report
+        <button
+          type="submit"
+          disabled={busy}
+          className="rounded-full border-2 border-ink bg-coral px-5 py-1 font-display font-bold disabled:opacity-60"
+        >
+          {busy ? "Sending..." : "Send report"}
         </button>
         <button
           type="button"

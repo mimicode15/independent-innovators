@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "@clerk/react";
 import { api } from "../lib/api";
 import { inputClass } from "../lib/options";
 import SiteNav from "../components/SiteNav";
@@ -127,24 +128,30 @@ function ClubPass({ c, onPreview }) {
 }
 
 function ClubDrawer({ club, onClose }) {
-  const [detail, setDetail] = useState(null);
+  const [posts, setPosts] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setDetail(null);
+    let cancelled = false;
+    setPosts(null);
     setError("");
-    api(`/clubs/${club.slug}`)
-      .then(setDetail)
-      .catch((e) => setError(e.message));
+    api(`/clubs/${club.slug}/posts`)
+      .then((list) => {
+        if (!cancelled) setPosts(Array.isArray(list) ? list : []);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      });
 
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [club.slug, onClose]);
-
-  const posts = detail?.posts || [];
 
   return (
     <div
@@ -198,16 +205,16 @@ function ClubDrawer({ club, onClose }) {
               {error}
             </p>
           )}
-          {!detail && !error && (
+          {posts === null && !error && (
             <p className="mt-3 text-sm opacity-70">Loading threads...</p>
           )}
-          {detail && posts.length === 0 && (
+          {posts !== null && posts.length === 0 && (
             <p className="mt-3 rounded-xl border-2 border-dashed border-ink/40 bg-white/70 p-4 text-sm">
               No threads yet. Open the club to start the first conversation.
             </p>
           )}
           <ul className="mt-3 space-y-3">
-            {posts.slice(0, 8).map((post) => (
+            {(posts || []).slice(0, 8).map((post) => (
               <li
                 key={post.id}
                 className="rounded-xl border-2 border-ink bg-white p-3.5 shadow-[3px_3px_0_#117a7a]"
@@ -233,6 +240,7 @@ function ClubDrawer({ club, onClose }) {
 }
 
 export default function Clubs() {
+  const { isLoaded, isSignedIn } = useAuth();
   const [q, setQ] = useState("");
   const [clubs, setClubs] = useState([]);
   const [mine, setMine] = useState([]);
@@ -241,10 +249,22 @@ export default function Clubs() {
   const [previewClub, setPreviewClub] = useState(null);
 
   useEffect(() => {
+    if (!isLoaded || !isSignedIn) {
+      setMine([]);
+      return;
+    }
+    let cancelled = false;
     api("/clubs/mine")
-      .then(setMine)
-      .catch(() => setMine([]));
-  }, []);
+      .then((d) => {
+        if (!cancelled) setMine(d);
+      })
+      .catch(() => {
+        if (!cancelled) setMine([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, isSignedIn]);
 
   useEffect(() => {
     const t = setTimeout(() => {

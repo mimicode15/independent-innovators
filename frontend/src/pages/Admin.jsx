@@ -47,16 +47,26 @@ export default function Admin() {
       !window.confirm("Remove this content and suspend the account?")
     )
       return;
-    await api(`/admin/reports/${id}/resolve`, {
-      method: "POST",
-      body: { action },
-    });
-    load();
+    setError("");
+    try {
+      await api(`/admin/reports/${id}/resolve`, {
+        method: "POST",
+        body: { action },
+      });
+      await load();
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   async function approveImage(id) {
-    await api(`/admin/images/${id}/approve`, { method: "POST" });
-    load("images", imgFilter);
+    setError("");
+    try {
+      await api(`/admin/images/${id}/approve`, { method: "POST" });
+      await load("images", imgFilter);
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   async function removeImage(id) {
@@ -66,8 +76,13 @@ export default function Admin() {
       )
     )
       return;
-    await api(`/admin/images/${id}/remove`, { method: "POST" });
-    load("images", imgFilter);
+    setError("");
+    try {
+      await api(`/admin/images/${id}/remove`, { method: "POST" });
+      await load("images", imgFilter);
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   async function runStorageCheck() {

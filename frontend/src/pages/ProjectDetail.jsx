@@ -53,8 +53,13 @@ export default function ProjectDetail() {
 
   async function remove() {
     if (!window.confirm("Delete this project? This cannot be undone.")) return;
-    await api(`/projects/${slug}`, { method: "DELETE" });
-    navigate("/dashboard");
+    setError("");
+    try {
+      await api(`/projects/${slug}`, { method: "DELETE" });
+      navigate("/dashboard");
+    } catch (err) {
+      setError(err.message);
+    }
   }
 
   return (

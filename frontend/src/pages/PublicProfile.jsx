@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { useAuth } from "@clerk/react";
 import { api } from "../lib/api";
 import SiteNav from "../components/SiteNav";
 import ProfileView from "../components/ProfileView";
@@ -8,6 +9,7 @@ import ProgressBar from "../components/ProgressBar";
 import ReportButton from "../components/ReportButton";
 
 export default function PublicProfile() {
+  const { isLoaded, isSignedIn } = useAuth();
   const { username } = useParams();
   const [p, setP] = useState(null);
   const [badges, setBadges] = useState([]);
@@ -18,29 +20,49 @@ export default function PublicProfile() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
     setError("");
     setP(null);
+    setBadges([]);
+    setProjects([]);
+    setPosts([]);
+    setTrackers([]);
     api(`/profiles/${encodeURIComponent(username)}`)
       .then((profile) => {
+        if (cancelled) return;
         setP(profile);
         api(`/profiles/${encodeURIComponent(username)}/badges`)
-          .then((b) => setBadges(b.badges || []))
+          .then((b) => !cancelled && setBadges(b.badges || []))
           .catch(() => {});
         api(`/profiles/${encodeURIComponent(username)}/projects`)
-          .then(setProjects)
+          .then((d) => !cancelled && setProjects(d))
           .catch(() => {});
         api(`/profiles/${encodeURIComponent(username)}/blog`)
-          .then(setPosts)
+          .then((d) => !cancelled && setPosts(d))
           .catch(() => {});
         api(`/profiles/${encodeURIComponent(username)}/trackers`)
-          .then(setTrackers)
+          .then((d) => !cancelled && setTrackers(d))
           .catch(() => {});
       })
-      .catch((e) => setError(e.message));
-    api("/auth/me")
-      .then(setMe)
-      .catch(() => {});
+      .catch((e) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+    };
   }, [username]);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) {
+      setMe(null);
+      return;
+    }
+    let cancelled = false;
+    api("/auth/me")
+      .then((d) => !cancelled && setMe(d))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoaded, isSignedIn]);
 
   const isOwnProfile = !!(me && p && me.username === p.username);
 

@@ -4,3 +4,5 @@ Disallow: /api/
 Disallow: /admin
 Disallow: /dashboard
 Disallow: /setup
+
+Sitemap: https://independent-innovators.onrender.com/sitemap.xml

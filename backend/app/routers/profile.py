@@ -1,4 +1,5 @@
 import logging
+import math
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -69,12 +70,18 @@ class StickerIn(BaseModel):
     @field_validator("x", "y")
     @classmethod
     def clamp_xy(cls, v: float) -> float:
-        return round(max(0.0, min(100.0, float(v))), 2)
+        val = float(v)
+        if not math.isfinite(val):
+            raise ValueError("Sticker position must be a finite number")
+        return round(max(0.0, min(100.0, val)), 2)
 
     @field_validator("rot")
     @classmethod
     def clamp_rot(cls, v: float) -> float:
-        return round(max(-45.0, min(45.0, float(v))), 1)
+        val = float(v)
+        if not math.isfinite(val):
+            raise ValueError("Sticker rotation must be a finite number")
+        return round(max(-45.0, min(45.0, val)), 1)
 
 
 class ProfileIn(BaseModel):

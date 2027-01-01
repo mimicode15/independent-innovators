@@ -4,6 +4,8 @@ import { api } from "../lib/api";
 import { inputClass } from "../lib/options";
 import SiteNav from "../components/SiteNav";
 import ReportButton from "../components/ReportButton";
+import FieldError from "../components/FieldError";
+import { fieldBorder } from "../lib/validation";
 
 const small = "text-sm font-bold underline";
 
@@ -14,10 +16,19 @@ function PostForm({ onSend, placeholder, button }) {
 
   async function submit(e) {
     e.preventDefault();
+    const cleaned = text.trim();
+    if (cleaned.length < 2) {
+      setErr("Post must be at least 2 characters.");
+      return;
+    }
+    if (cleaned.length > 1500) {
+      setErr("Post must be 1,500 characters or fewer.");
+      return;
+    }
     setErr("");
     setBusy(true);
     try {
-      await onSend(text);
+      await onSend(cleaned);
       setText("");
     } catch (x) {
       setErr(x.message);
@@ -27,26 +38,31 @@ function PostForm({ onSend, placeholder, button }) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-3">
+    <form noValidate onSubmit={submit} className="mt-3">
       <textarea
-        className={inputClass}
+        className={`${inputClass} ${fieldBorder(err)}`}
         rows={3}
         maxLength={1500}
-        minLength={2}
         value={text}
-        required
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (err) setErr("");
+        }}
         placeholder={placeholder}
         aria-label={placeholder}
+        aria-invalid={Boolean(err)}
       />
-      {err && (
-        <p role="alert" className="mt-1 text-sm font-bold text-red-700">
-          {err}
-        </p>
-      )}
+      <div className="mt-1 flex items-center justify-between gap-2">
+        <FieldError message={err} />
+        <span className="ml-auto text-xs font-bold text-ink/70">
+          {text.trim().length}/1,500
+        </span>
+      </div>
       <button
+        type="submit"
         disabled={busy}
-        className="mt-2 rounded-full border-2 border-ink bg-coral px-6 py-2 font-display font-bold shadow-[3px_3px_0_#1f2d2d] disabled:opacity-60"
+        onMouseDown={(e) => e.preventDefault()}
+        className="ii-btn mt-2 rounded-full border-2 border-ink bg-coral px-6 py-2 font-display font-bold shadow-[3px_3px_0_#1f2d2d] disabled:opacity-60"
       >
         {busy ? "Posting..." : button}
       </button>
